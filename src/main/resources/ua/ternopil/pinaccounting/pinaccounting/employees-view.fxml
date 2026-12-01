@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="ua.ternopil.pinaccounting.pinaccounting.controller.EmployeesController"
+      styleClass="page-content" spacing="22.0">
+    <HBox alignment="CENTER_LEFT" styleClass="page-heading-row">
+        <Label text="Співробітники" styleClass="page-title" />
+        <Region HBox.hgrow="ALWAYS" />
+        <Button fx:id="addEmployeeButton" text="＋ Додати співробітника" onAction="#handleAddEmployee"
+                styleClass="primary-button" />
+    </HBox>
+
+    <VBox VBox.vgrow="ALWAYS" styleClass="page-card">
+        <Label text="Список співробітників" styleClass="card-title" />
+        <HBox fx:id="tableHeader" alignment="CENTER_LEFT" styleClass="table-header">
+            <Label text="Співробітник" styleClass="table-heading" HBox.hgrow="ALWAYS" />
+            <Label text="Проєкти" styleClass="table-heading" alignment="CENTER" minWidth="142.0" prefWidth="142.0" />
+            <Label text="Сума нарахувань" styleClass="table-heading" alignment="CENTER" minWidth="235.0" prefWidth="235.0" />
+            <Region minWidth="24.0" prefWidth="24.0" />
+        </HBox>
+        <Separator fx:id="tableDivider" styleClass="table-divider" />
+        <StackPane VBox.vgrow="ALWAYS" minHeight="170.0">
+            <ScrollPane fx:id="rowsScrollPane" fitToWidth="true" hbarPolicy="NEVER" styleClass="table-scroll">
+                <content>
+                    <VBox fx:id="employeeRows" />
+                </content>
+            </ScrollPane>
+            <VBox fx:id="emptyState" alignment="CENTER" spacing="12.0" styleClass="empty-state">
+                <Label text="＋" styleClass="empty-icon" />
+                <Label text="Співробітників поки немає" styleClass="empty-title" />
+                <Label text="Додайте працівника до глобального довідника." styleClass="empty-description" />
+                <Button fx:id="emptyAddButton" text="Додати співробітника" onAction="#handleAddEmployee"
+                        styleClass="primary-button" />
+            </VBox>
+        </StackPane>
+    </VBox>
+</VBox>
