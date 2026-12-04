@@ -3,6 +3,7 @@ module ua.ternopil.pinaccounting.pinaccounting {
     requires javafx.fxml;
     requires javafx.web;
     requires com.google.gson;
+    requires org.apache.pdfbox;
 
     requires org.controlsfx.controls;
     requires org.kordamp.bootstrapfx.core;

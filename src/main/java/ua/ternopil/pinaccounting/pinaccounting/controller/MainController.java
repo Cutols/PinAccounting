@@ -9,6 +9,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 import ua.ternopil.pinaccounting.pinaccounting.model.PayrollData;
 import ua.ternopil.pinaccounting.pinaccounting.model.Project;
 import ua.ternopil.pinaccounting.pinaccounting.model.WorkAssignment;
@@ -42,26 +43,30 @@ public class MainController {
     private Stage stage;
     private PayrollData data;
     private StorageService storageService;
+    private ProjectWorkspaceController activeWorkspace;
+    private boolean closeApproved;
     private final PayrollCalculatorService calculator = new PayrollCalculatorService();
 
     public void configure(Stage stage, PayrollData data, StorageService storageService) {
         this.stage = stage;
         this.data = data;
         this.storageService = storageService;
+        stage.setOnCloseRequest(this::handleWindowCloseRequest);
         showHome();
     }
 
     @FXML
     private void navigateHome() {
-        showHome();
+        navigateFromWorkspace(this::showHome);
     }
 
     @FXML
     private void navigateEmployees() {
-        showEmployees();
+        navigateFromWorkspace(this::showEmployees);
     }
 
     private void showHome() {
+        activeWorkspace = null;
         try {
             FXMLLoader loader = loadScreen("home-view.fxml");
             HomeController controller = loader.getController();
@@ -74,6 +79,7 @@ public class MainController {
     }
 
     private void showEmployees() {
+        activeWorkspace = null;
         try {
             FXMLLoader loader = loadScreen("employees-view.fxml");
             EmployeesController controller = loader.getController();
@@ -89,7 +95,10 @@ public class MainController {
         try {
             FXMLLoader loader = loadScreen("project-workspace-view.fxml");
             ProjectWorkspaceController controller = loader.getController();
-            controller.configure(project, calculator, this::showHome);
+            activeWorkspace = controller;
+            controller.configure(project, data, calculator, stage,
+                    () -> navigateFromWorkspace(this::showHome), this::saveData,
+                    () -> createWorkerForProject(project));
             contentHost.getChildren().setAll((Parent) loader.getRoot());
             setActiveNavigation(null);
         } catch (Exception exception) {
@@ -101,6 +110,79 @@ public class MainController {
         FXMLLoader loader = new FXMLLoader(MainController.class.getResource(FXML_BASE + fileName));
         loader.load();
         return loader;
+    }
+
+    private void navigateFromWorkspace(Runnable destination) {
+        ProjectWorkspaceController workspace = activeWorkspace;
+        if (workspace == null || !workspace.hasUnsavedChanges()) {
+            destination.run();
+            return;
+        }
+
+        UnsavedChangesDialogController.Decision decision = showUnsavedChangesDialog(
+                "Залишити проєкт?",
+                "У проєкті є незбережені зміни. Зберегти їх перед виходом?");
+        switch (decision) {
+            case SAVE -> {
+                if (saveData()) {
+                    workspace.markSaved();
+                    destination.run();
+                }
+            }
+            case DISCARD -> {
+                if (reloadSavedData()) destination.run();
+            }
+            case CANCEL -> { }
+        }
+    }
+
+    private void handleWindowCloseRequest(WindowEvent event) {
+        if (closeApproved || activeWorkspace == null || !activeWorkspace.hasUnsavedChanges()) return;
+
+        event.consume();
+        ProjectWorkspaceController workspace = activeWorkspace;
+        UnsavedChangesDialogController.Decision decision = showUnsavedChangesDialog(
+                "Закрити програму?",
+                "У проєкті є незбережені зміни. Зберегти їх перед закриттям програми?");
+        switch (decision) {
+            case SAVE -> {
+                if (saveData()) {
+                    workspace.markSaved();
+                    closeApproved = true;
+                    stage.close();
+                }
+            }
+            case DISCARD -> {
+                closeApproved = true;
+                stage.close();
+            }
+            case CANCEL -> { }
+        }
+    }
+
+    private UnsavedChangesDialogController.Decision showUnsavedChangesDialog(String title, String message) {
+        try {
+            FXMLLoader loader = new FXMLLoader(MainController.class.getResource(
+                    FXML_BASE + "unsaved-changes-dialog.fxml"));
+            Parent dialog = loader.load();
+            UnsavedChangesDialogController controller = loader.getController();
+            controller.configure(title, message);
+            ModalWindow.showAndWait(stage, dialog);
+            return controller.getDecision();
+        } catch (IOException exception) {
+            showError("Не вдалося відкрити попередження про незбережені зміни", exception);
+            return UnsavedChangesDialogController.Decision.CANCEL;
+        }
+    }
+
+    private boolean reloadSavedData() {
+        try {
+            data = storageService.load();
+            return true;
+        } catch (IOException | RuntimeException exception) {
+            showError("Не вдалося відновити збережені дані", exception);
+            return false;
+        }
     }
 
     private void setActiveNavigation(Button activeButton) {
@@ -124,8 +206,9 @@ public class MainController {
             Project project = new Project(controller.getProjectName(), currentMonthYear());
             project.setAccentColor(PURPLE);
             data.getProjects().add(project);
-            saveData();
+            boolean saved = saveData();
             openProject(project);
+            if (!saved && activeWorkspace != null) activeWorkspace.markUnsavedChanges();
         } catch (IOException exception) {
             showError("Не вдалося створити проєкт", exception);
         }
@@ -133,6 +216,28 @@ public class MainController {
 
     private void createWorker() {
         showWorkerDialog(null);
+    }
+
+    private Worker createWorkerForProject(Project project) {
+        try {
+            FXMLLoader loader = new FXMLLoader(MainController.class.getResource(FXML_BASE + "employee-dialog.fxml"));
+            Parent dialog = loader.load();
+            EmployeeDialogController controller = loader.getController();
+            List<String> positions = new ArrayList<>(availablePositions());
+            project.getCategories().stream().filter(Objects::nonNull).map(String::trim)
+                    .filter(value -> !value.isEmpty()).forEach(value -> {
+                        if (!positions.contains(value)) positions.add(value);
+                    });
+            controller.configure(null, positions);
+            ModalWindow.showAndWait(stage, dialog);
+            if (!controller.isConfirmed()) return null;
+            Worker worker = controller.toWorker();
+            data.getWorkers().add(worker);
+            return worker;
+        } catch (IOException exception) {
+            showError("Не вдалося створити співробітника", exception);
+            return null;
+        }
     }
 
     private void editWorker(Worker worker) {
@@ -188,6 +293,7 @@ public class MainController {
         data.getWorkers().removeIf(worker -> Objects.equals(worker.getId(), workerId));
         for (Project project : data.getProjects()) {
             project.getWorkerIds().removeIf(id -> Objects.equals(id, workerId));
+            project.getWorkerCategories().remove(workerId.toString());
             project.getAssignments().entrySet().removeIf(entry -> {
                 WorkAssignment assignment = entry.getValue();
                 return assignment == null || Objects.equals(assignment.getWorkerId(), workerId);
@@ -216,11 +322,13 @@ public class MainController {
         return alert.showAndWait().filter(ButtonType.OK::equals).isPresent();
     }
 
-    private void saveData() {
+    private boolean saveData() {
         try {
             storageService.save(data);
+            return true;
         } catch (IOException exception) {
             showError("Не вдалося зберегти дані", exception);
+            return false;
         }
     }
 

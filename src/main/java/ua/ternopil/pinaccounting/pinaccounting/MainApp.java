@@ -12,8 +12,8 @@ import ua.ternopil.pinaccounting.pinaccounting.service.StorageService;
 import java.io.IOException;
 
 public class MainApp extends Application {
-    private static final double WINDOW_WIDTH = 1080;
-    private static final double WINDOW_HEIGHT = 720;
+    private static final double WINDOW_WIDTH = 1280;
+    private static final double WINDOW_HEIGHT = 820;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -30,17 +30,12 @@ public class MainApp extends Application {
             scene.getStylesheets().add(stylesheet.toExternalForm());
         }
         stage.setTitle("Облік зарплати");
-        stage.setResizable(false);
-        stage.setMaximized(false);
+        stage.setResizable(true);
+        stage.setMaximized(true);
         stage.setFullScreen(false);
         stage.setScene(scene);
-        stage.setWidth(WINDOW_WIDTH);
-        stage.setHeight(WINDOW_HEIGHT);
-        stage.setMinWidth(WINDOW_WIDTH);
-        stage.setMaxWidth(WINDOW_WIDTH);
-        stage.setMinHeight(WINDOW_HEIGHT);
-        stage.setMaxHeight(WINDOW_HEIGHT);
-        stage.centerOnScreen();
+        stage.setMinWidth(880);
+        stage.setMinHeight(620);
         controller.configure(stage, data, storageService);
         stage.show();
     }

@@ -1,35 +1,917 @@
 package ua.ternopil.pinaccounting.pinaccounting.controller;
 
+import javafx.animation.PauseTransition;
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.geometry.Insets;
+import javafx.geometry.Point2D;
+import javafx.geometry.Pos;
+import javafx.scene.Cursor;
+import javafx.scene.Parent;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import javafx.scene.control.TextFormatter;
+import javafx.scene.control.OverrunStyle;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.stage.FileChooser;
+import javafx.stage.Popup;
+import javafx.stage.Stage;
+import javafx.util.Duration;
+import ua.ternopil.pinaccounting.pinaccounting.model.Operation;
+import ua.ternopil.pinaccounting.pinaccounting.model.PayrollData;
 import ua.ternopil.pinaccounting.pinaccounting.model.Project;
+import ua.ternopil.pinaccounting.pinaccounting.model.WorkAssignment;
+import ua.ternopil.pinaccounting.pinaccounting.model.Worker;
 import ua.ternopil.pinaccounting.pinaccounting.service.PayrollCalculatorService;
+import ua.ternopil.pinaccounting.pinaccounting.service.ProjectReportService;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 public class ProjectWorkspaceController {
-    @FXML
-    private Label projectTitle;
-    @FXML
-    private Label projectDate;
-    @FXML
-    private Label workerCount;
-    @FXML
-    private Label operationCount;
-    @FXML
-    private Label projectTotal;
+    private static final double WORKER_COLUMN_WIDTH = 190;
+    private static final double HORIZONTAL_BAR_HEIGHT = 18;
 
+    @FXML private Label projectTitle;
+    @FXML private ToggleButton overviewModeButton;
+    @FXML private ToggleButton workerModeButton;
+    @FXML private HBox workerModeControls;
+    @FXML private ComboBox<Worker> workerModeComboBox;
+    @FXML private Button addWorkerButton;
+    @FXML private VBox tableCard;
+    @FXML private HBox tableHeader;
+    @FXML private ScrollPane tableVerticalScroll;
+    @FXML private HBox tableBody;
+    @FXML private HBox tableFooter;
+    @FXML private Label saveToast;
+
+    private Project project;
+    private PayrollData data;
+    private PayrollCalculatorService calculator;
+    private Stage owner;
     private Runnable backAction;
+    private BooleanSupplier saveAction;
+    private Supplier<Worker> createWorkerAction;
+    private final Set<String> collapsedCategories = new LinkedHashSet<>();
+    private final Set<UUID> pendingWorkerIds = new LinkedHashSet<>();
+    private boolean unsavedChanges;
+    private ScrollPane headerWorkerScroll;
+    private ScrollPane bodyWorkerScroll;
+    private ScrollPane footerWorkerScroll;
+    private Popup workerPopup;
+    private TextField workerSearchField;
+    private ComboBox<String> workerCategoryCombo;
+    private VBox workerChoices;
+    private Button popupAddButton;
+    private double leftWidth = 600;
+    private double centerWidth = 300;
+    private double rightColumnWidth = 148;
+    private double tableWorkerColumnWidth = WORKER_COLUMN_WIDTH;
+    private boolean perWorkerMode;
 
-    public void configure(Project project, PayrollCalculatorService calculator, Runnable backAction) {
+    @FXML
+    private void initialize() {
+        workerModeComboBox.setCellFactory(list -> workerModeCell(false));
+        workerModeComboBox.setButtonCell(workerModeCell(true));
+        workerModeComboBox.setOnAction(event -> renderTable());
+        tableCard.widthProperty().addListener((observable, previous, current) -> {
+            if (project != null && Math.abs(current.doubleValue() - previous.doubleValue()) > 3) renderTable();
+        });
+    }
+
+    private ListCell<Worker> workerModeCell(boolean buttonCell) {
+        return new ListCell<>() {
+            private final HBox content = new HBox(9);
+            private final Label initials = new Label();
+            private final Label fullName = new Label();
+
+            {
+                content.setAlignment(Pos.CENTER_LEFT);
+                initials.getStyleClass().add("worker-mode-badge");
+                fullName.getStyleClass().add("worker-mode-name");
+                fullName.setMaxWidth(Double.MAX_VALUE);
+                fullName.setTextOverrun(OverrunStyle.ELLIPSIS);
+                HBox.setHgrow(fullName, Priority.ALWAYS);
+                content.getChildren().addAll(initials, fullName);
+                getStyleClass().add(buttonCell ? "worker-mode-button-cell" : "worker-mode-option");
+            }
+
+            @Override
+            protected void updateItem(Worker worker, boolean empty) {
+                super.updateItem(worker, empty);
+                setText(null);
+                if (empty) {
+                    setGraphic(null);
+                    return;
+                }
+                if (worker == null) {
+                    setGraphic(null);
+                    if (buttonCell) setText("Оберіть працівника");
+                    return;
+                }
+                Color accent = safeColor(worker.getAccentColor());
+                initials.setText(UiFormatters.initials(worker.getFullName()));
+                initials.setStyle("-fx-background-color: " + toHex(accent.interpolate(Color.WHITE, 0.82))
+                        + "; -fx-text-fill: " + toHex(accent) + ";");
+                fullName.setText(worker.getFullName());
+                setGraphic(content);
+            }
+        };
+    }
+
+    public void configure(Project project, PayrollData data, PayrollCalculatorService calculator, Stage owner,
+                          Runnable backAction, BooleanSupplier saveAction, Supplier<Worker> createWorkerAction) {
+        this.project = project;
+        this.data = data;
+        this.calculator = calculator;
+        this.owner = owner;
         this.backAction = backAction;
+        this.saveAction = saveAction;
+        this.createWorkerAction = createWorkerAction;
         projectTitle.setText(project.getName());
-        projectDate.setText(project.getCreatedDate());
-        workerCount.setText(Integer.toString((int) project.getWorkerIds().stream().distinct().count()));
-        operationCount.setText(Integer.toString(project.getOperations().size()));
-        projectTotal.setText(UiFormatters.money(calculator.calculateTotalProjectPay(project)));
+        workerModeComboBox.setItems(FXCollections.observableArrayList(projectWorkers()));
+        if (!workerModeComboBox.getItems().isEmpty()) workerModeComboBox.getSelectionModel().selectFirst();
+        renderTable();
+    }
+
+    @FXML private void handleBack() { backAction.run(); }
+
+    public boolean hasUnsavedChanges() {
+        return unsavedChanges;
+    }
+
+    public void markSaved() {
+        unsavedChanges = false;
+    }
+
+    public void markUnsavedChanges() {
+        unsavedChanges = true;
     }
 
     @FXML
-    private void handleBack() {
-        backAction.run();
+    private void handleSave() {
+        if (saveAction.getAsBoolean()) {
+            markSaved();
+            saveToast.setVisible(true);
+            saveToast.setManaged(true);
+            PauseTransition pause = new PauseTransition(Duration.seconds(1.7));
+            pause.setOnFinished(event -> {
+                saveToast.setVisible(false);
+                saveToast.setManaged(false);
+            });
+            pause.playFromStart();
+        }
+    }
+
+    @FXML
+    private void handleModeChange() {
+        perWorkerMode = workerModeButton.isSelected();
+        workerModeControls.setVisible(perWorkerMode);
+        workerModeControls.setManaged(perWorkerMode);
+        renderTable();
+    }
+
+    @FXML
+    private void handleAddOperation() {
+        showOperationDialog(null);
+    }
+
+    private void showOperationDialog(Operation operationToEdit) {
+        try {
+            FXMLLoader loader = new FXMLLoader(ProjectWorkspaceController.class.getResource(
+                    "/ua/ternopil/pinaccounting/pinaccounting/add-operation-dialog.fxml"));
+            Parent dialog = loader.load();
+            AddOperationDialogController controller = loader.getController();
+            controller.configure(project.getCategories(), operationToEdit);
+            ModalWindow.showAndWait(owner, dialog);
+            if (!controller.isConfirmed()) return;
+            Operation operation = controller.getOperation();
+            if (operationToEdit == null) project.getOperations().add(operation);
+            if (!project.getCategories().contains(operation.getCategoryName())) {
+                project.getCategories().add(operation.getCategoryName());
+            }
+            unsavedChanges = true;
+            renderTable();
+        } catch (IOException exception) {
+            showError("Не вдалося відкрити форму операції", exception);
+        }
+    }
+
+    @FXML
+    private void handleAddWorker() {
+        if (workerPopup != null && workerPopup.isShowing()) {
+            workerPopup.hide();
+            return;
+        }
+        showWorkerPopover();
+    }
+
+    @FXML
+    private void handleReport() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Зберегти звіт проєкту");
+        chooser.setInitialFileName(safeFileName(project.getName()) + "-звіт.pdf");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF", "*.pdf"));
+        java.io.File selected = chooser.showSaveDialog(owner);
+        if (selected == null) return;
+        try {
+            new ProjectReportService().write(project, workersById(), calculator, Path.of(selected.toURI()));
+            Alert alert = new Alert(Alert.AlertType.INFORMATION, "PDF-звіт проєкту створено.");
+            alert.initOwner(owner);
+            alert.setHeaderText("Звіт готовий");
+            alert.showAndWait();
+        } catch (IOException exception) {
+            showError("Не вдалося створити PDF-звіт", exception);
+        }
+    }
+
+    private void renderTable() {
+        if (project == null || tableCard == null) return;
+        double oldHorizontal = bodyWorkerScroll == null ? 0 : bodyWorkerScroll.getHvalue();
+        double oldVertical = tableVerticalScroll.getVvalue();
+        List<Worker> visibleWorkers = selectedWorkersForTable();
+        double fullWidth = Math.max(640, tableCard.getWidth() - 18);
+        rightColumnWidth = fullWidth < 900 ? 128 : 148;
+        double operationWidth = Math.max(220, Math.min(355, fullWidth * 0.235));
+        double metricWidth = Math.max(120, Math.min(145, fullWidth * 0.12));
+        double rateWidth = metricWidth;
+        double unitPriceWidth = Math.max(100, Math.min(132, fullWidth * 0.095));
+        leftWidth = operationWidth + metricWidth + rateWidth + unitPriceWidth;
+        centerWidth = Math.max(120, fullWidth - leftWidth - rightColumnWidth);
+        Map<String, Double> leftColumns = new LinkedHashMap<>();
+        leftColumns.put("operation", operationWidth);
+        leftColumns.put("time", metricWidth);
+        leftColumns.put("rate", rateWidth);
+        leftColumns.put("price", unitPriceWidth);
+        tableWorkerColumnWidth = visibleWorkers.isEmpty() ? WORKER_COLUMN_WIDTH
+                : Math.max(WORKER_COLUMN_WIDTH, centerWidth / visibleWorkers.size());
+        boolean showWorkerHorizontalBar = !perWorkerMode && visibleWorkers.size() > 1
+                && tableWorkerColumnWidth * visibleWorkers.size() > centerWidth + 1;
+
+        VBox leftRows = new VBox(0);
+        VBox centerRows = new VBox(0);
+        VBox rightRows = new VBox(0);
+        Map<String, List<Operation>> grouped = groupOperations();
+        if (perWorkerMode) {
+            Worker selectedWorker = workerModeComboBox.getValue();
+            grouped.replaceAll((category, operations) -> operations.stream()
+                    .filter(operation -> selectedWorker != null
+                            && assignmentQuantity(operation.getId(), selectedWorker.getId()) > 0)
+                    .toList());
+            grouped.entrySet().removeIf(entry -> entry.getValue().isEmpty());
+        }
+        List<String> categories = orderedCategories().stream().filter(grouped::containsKey).toList();
+        if (grouped.isEmpty()) {
+            String message = perWorkerMode && workerModeComboBox.getValue() != null
+                    ? "Для цього працівника ще немає призначених операцій."
+                    : "Додайте першу операцію, щоб почати розрахунок.";
+            leftRows.getChildren().add(emptyLeftRow(leftWidth, message));
+            centerRows.getChildren().add(emptyCenterRow(Math.max(centerWidth,
+                    tableWorkerColumnWidth * visibleWorkers.size())));
+            rightRows.getChildren().add(emptyRightRow());
+        } else {
+            for (String category : categories) {
+                if (!grouped.containsKey(category)) continue;
+                leftRows.getChildren().add(categoryBand(category, leftWidth, true));
+                centerRows.getChildren().add(categoryBand(category, Math.max(centerWidth,
+                        tableWorkerColumnWidth * Math.max(1, visibleWorkers.size())), false));
+                rightRows.getChildren().add(categoryBand("", rightColumnWidth, false));
+                if (collapsedCategories.contains(category)) continue;
+                for (Operation operation : grouped.get(category)) {
+                    leftRows.getChildren().add(operationLeftRow(operation, leftColumns));
+                    centerRows.getChildren().add(operationWorkerRow(operation, visibleWorkers));
+                    rightRows.getChildren().add(operationRightCell(operation));
+                }
+            }
+        }
+        if (showWorkerHorizontalBar) {
+            leftRows.getChildren().add(spacer(HORIZONTAL_BAR_HEIGHT));
+            rightRows.getChildren().add(spacer(HORIZONTAL_BAR_HEIGHT));
+        }
+
+        tableHeader.getChildren().setAll(createLeftHeader(leftColumns), makeHeaderWorkerScroll(visibleWorkers),
+                createRightHeader(perWorkerMode ? "Нараховано, ₴" : "Разом, шт."));
+        double centerRowsHeight = centerRows.getChildren().stream()
+                .mapToDouble(node -> node.prefHeight(-1)).sum();
+        tableBody.getChildren().setAll(leftRows,
+                makeBodyWorkerScroll(centerRows, visibleWorkers, centerRowsHeight, showWorkerHorizontalBar),
+                createRightRows(rightRows));
+        tableFooter.getChildren().setAll(createFooterLabel(leftWidth), makeFooterWorkerScroll(visibleWorkers),
+                createFooterTotal());
+        synchronizeHorizontalScroll();
+        Platform.runLater(() -> {
+            if (bodyWorkerScroll != null) bodyWorkerScroll.setHvalue(oldHorizontal);
+            tableVerticalScroll.setVvalue(oldVertical);
+        });
+    }
+
+    private List<Worker> selectedWorkersForTable() {
+        if (perWorkerMode) {
+            Worker selected = workerModeComboBox.getValue();
+            if (selected != null && project.getWorkerIds().contains(selected.getId())) return List.of(selected);
+            return List.of();
+        }
+        return projectWorkers();
+    }
+
+    private List<Worker> projectWorkers() {
+        Map<UUID, Worker> all = workersById();
+        return project.getWorkerIds().stream().filter(Objects::nonNull).distinct()
+                .map(all::get).filter(Objects::nonNull).toList();
+    }
+
+    private Map<UUID, Worker> workersById() {
+        return data.getWorkers().stream().filter(Objects::nonNull)
+                .collect(Collectors.toMap(Worker::getId, worker -> worker, (first, ignored) -> first,
+                        LinkedHashMap::new));
+    }
+
+    private Map<String, List<Operation>> groupOperations() {
+        Map<String, List<Operation>> grouped = new LinkedHashMap<>();
+        for (Operation operation : project.getOperations()) {
+            if (operation == null) continue;
+            String category = operation.getCategoryName() == null || operation.getCategoryName().isBlank()
+                    ? "Без категорії" : operation.getCategoryName().trim();
+            grouped.computeIfAbsent(category, ignored -> new ArrayList<>()).add(operation);
+        }
+        return grouped;
+    }
+
+    private List<String> orderedCategories() {
+        Map<String, List<Operation>> grouped = groupOperations();
+        List<String> ordered = new ArrayList<>();
+        project.getCategories().stream().filter(Objects::nonNull).map(String::trim)
+                .filter(grouped::containsKey).forEach(category -> {
+                    if (!ordered.contains(category)) ordered.add(category);
+                });
+        grouped.keySet().forEach(category -> {
+            if (!ordered.contains(category)) ordered.add(category);
+        });
+        return ordered;
+    }
+
+    private HBox createLeftHeader(Map<String, Double> columns) {
+        GridPane grid = new GridPane();
+        grid.getStyleClass().add("workspace-left-row");
+        addColumnConstraints(grid, columns.values().stream().mapToDouble(Double::doubleValue).toArray());
+        addHeaderCell(grid, "Операція", 0, columns.get("operation"), "");
+        addHeaderCell(grid, "Норма часу,\nс/шт.", 1, columns.get("time"), "center");
+        addHeaderCell(grid, "Ціна секунди,\n₴/с", 2, columns.get("rate"), "center");
+        addHeaderCell(grid, "Розцінка,\n₴/шт.", 3, columns.get("price"), "center unit-price-cell");
+        grid.setMinWidth(leftWidth);
+        grid.setPrefWidth(leftWidth);
+        grid.setMaxWidth(leftWidth);
+        return headerWrap(grid);
+    }
+
+    private ScrollPane makeHeaderWorkerScroll(List<Worker> workers) {
+        HBox content = new HBox(0);
+        if (workers.isEmpty()) {
+            content.getChildren().add(headerPlaceholder("Працівники проєкту", centerWidth));
+        } else {
+            for (Worker worker : workers) content.getChildren().add(workerHeaderCell(worker));
+        }
+        double contentWidth = Math.max(centerWidth, tableWorkerColumnWidth * workers.size());
+        return workerScroll(content, contentWidth, centerWidth, false);
+    }
+
+    private ScrollPane makeBodyWorkerScroll(VBox rows, List<Worker> workers, double rowsHeight,
+                                            boolean showHorizontalBar) {
+        double contentWidth = Math.max(centerWidth, tableWorkerColumnWidth * Math.max(1, workers.size()));
+        rows.setMinWidth(contentWidth);
+        rows.setPrefWidth(contentWidth);
+        rows.setMinHeight(rowsHeight);
+        rows.setPrefHeight(rowsHeight);
+        bodyWorkerScroll = workerScroll(rows, contentWidth, centerWidth, showHorizontalBar);
+        bodyWorkerScroll.setMinHeight(rowsHeight + (showHorizontalBar ? HORIZONTAL_BAR_HEIGHT : 0));
+        bodyWorkerScroll.setPrefHeight(rowsHeight + (showHorizontalBar ? HORIZONTAL_BAR_HEIGHT : 0));
+        return bodyWorkerScroll;
+    }
+
+    private ScrollPane makeFooterWorkerScroll(List<Worker> workers) {
+        HBox content = new HBox(0);
+        if (!perWorkerMode && !workers.isEmpty()) {
+            for (Worker worker : workers) {
+                Label amount = tableCell(UiFormatters.money(calculator.calculateTotalWorkerPay(project, worker.getId())),
+                        "workspace-footer-worker", tableWorkerColumnWidth, 60);
+                content.getChildren().add(amount);
+            }
+        }
+        double contentWidth = Math.max(centerWidth, tableWorkerColumnWidth * workers.size());
+        if (content.getChildren().isEmpty()) content.getChildren().add(spacer(contentWidth));
+        return workerScroll(content, contentWidth, centerWidth, false);
+    }
+
+    private ScrollPane workerScroll(Parent content, double contentWidth, double viewWidth, boolean showBar) {
+        ScrollPane scroll = new ScrollPane(content);
+        scroll.setFitToHeight(false);
+        scroll.setFitToWidth(false);
+        scroll.setPannable(true);
+        scroll.setHbarPolicy(showBar ? ScrollPane.ScrollBarPolicy.AS_NEEDED : ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setMinWidth(viewWidth);
+        scroll.setPrefWidth(viewWidth);
+        scroll.setMaxWidth(viewWidth);
+        scroll.setMinHeight(showBar ? 120 : 76);
+        scroll.setPrefHeight(showBar ? 120 : 76);
+        scroll.getStyleClass().add("workspace-horizontal-scroll");
+        if (content instanceof Region region) {
+            region.setMinWidth(contentWidth);
+            region.setPrefWidth(contentWidth);
+        }
+        return scroll;
+    }
+
+    private void synchronizeHorizontalScroll() {
+        headerWorkerScroll = (ScrollPane) tableHeader.getChildren().get(1);
+        footerWorkerScroll = (ScrollPane) tableFooter.getChildren().get(1);
+        if (bodyWorkerScroll == null) return;
+        bodyWorkerScroll.hvalueProperty().addListener((observable, previous, current) -> {
+            double value = current.doubleValue();
+            if (headerWorkerScroll != null) headerWorkerScroll.setHvalue(value);
+            if (footerWorkerScroll != null) footerWorkerScroll.setHvalue(value);
+        });
+        headerWorkerScroll.hvalueProperty().addListener((observable, previous, current) -> {
+            if (bodyWorkerScroll != null) bodyWorkerScroll.setHvalue(current.doubleValue());
+        });
+        footerWorkerScroll.hvalueProperty().addListener((observable, previous, current) -> {
+            if (bodyWorkerScroll != null) bodyWorkerScroll.setHvalue(current.doubleValue());
+        });
+    }
+
+    private HBox headerWrap(Parent node) {
+        HBox wrap = new HBox(node);
+        wrap.setMinWidth(leftWidth);
+        wrap.setPrefWidth(leftWidth);
+        return wrap;
+    }
+
+    private GridPane operationLeftRow(Operation operation, Map<String, Double> columns) {
+        GridPane grid = new GridPane();
+        grid.getStyleClass().add("workspace-left-row");
+        addColumnConstraints(grid, columns.values().stream().mapToDouble(Double::doubleValue).toArray());
+        Label name = new Label(operation.getName());
+        name.getStyleClass().add("operation-name-cell");
+        name.setWrapText(true);
+        name.setMaxWidth(columns.get("operation") - 24);
+        Label time = tableLabel(Integer.toString(operation.getTimeSeconds()), "workspace-data-cell centered-cell");
+        Label rate = tableLabel(UiFormatters.decimal(operation.getRatePerSecond()), "workspace-data-cell centered-cell");
+        Label price = tableLabel(UiFormatters.decimal(calculator.calculateUnitPrice(operation)),
+                "workspace-data-cell centered-cell unit-price-cell");
+        makeOperationFieldEditable(name, operation, "Редагувати назву операції");
+        makeOperationFieldEditable(time, operation, "Редагувати норму часу");
+        makeOperationFieldEditable(rate, operation, "Редагувати ціну секунди");
+        grid.add(name, 0, 0);
+        grid.add(time, 1, 0);
+        grid.add(rate, 2, 0);
+        grid.add(price, 3, 0);
+        grid.setMinHeight(72);
+        grid.setPrefHeight(72);
+        grid.setMinWidth(leftWidth);
+        grid.setPrefWidth(leftWidth);
+        return grid;
+    }
+
+    private void makeOperationFieldEditable(Label cell, Operation operation, String hint) {
+        cell.getStyleClass().add("operation-editable");
+        cell.setCursor(Cursor.HAND);
+        cell.setTooltip(new Tooltip(hint + " — натисніть, щоб відкрити редагування."));
+        cell.setOnMouseClicked(event -> showOperationDialog(operation));
+    }
+
+    private HBox operationWorkerRow(Operation operation, List<Worker> workers) {
+        HBox row = new HBox(0);
+        row.getStyleClass().add("workspace-center-row");
+        if (workers.isEmpty()) {
+            row.getChildren().add(tableCell("Додайте працівників до проєкту", "workspace-empty-cell",
+                    Math.max(centerWidth, tableWorkerColumnWidth), 72));
+        } else {
+            for (Worker worker : workers) {
+                long quantity = assignmentQuantity(operation.getId(), worker.getId());
+                Label value = tableLabel(quantity == 0 ? "—" : Long.toString(quantity),
+                        "quantity-cell" + (quantity > 0 ? " quantity-filled" : ""));
+                value.setMinWidth(tableWorkerColumnWidth);
+                value.setPrefWidth(tableWorkerColumnWidth);
+                value.setMaxWidth(tableWorkerColumnWidth);
+                value.setMinHeight(72);
+                value.setPrefHeight(72);
+                value.setOnMouseClicked(event -> beginQuantityEdit(value, operation, worker, quantity));
+                row.getChildren().add(value);
+            }
+        }
+        row.setMinHeight(72);
+        row.setPrefHeight(72);
+        return row;
+    }
+
+    private void beginQuantityEdit(Label cell, Operation operation, Worker worker, long current) {
+        TextField editor = new TextField(current == 0 ? "" : Long.toString(current));
+        editor.getStyleClass().add("quantity-editor");
+        editor.setAlignment(Pos.CENTER);
+        editor.setMinWidth(tableWorkerColumnWidth - 32);
+        editor.setPrefWidth(tableWorkerColumnWidth - 32);
+        editor.setTextFormatter(new TextFormatter<String>(change ->
+                change.getControlNewText().matches("\\d*") ? change : null));
+        int index = cell.getParent() instanceof HBox parent ? parent.getChildren().indexOf(cell) : -1;
+        if (!(cell.getParent() instanceof HBox row) || index < 0) return;
+        row.getChildren().set(index, editor);
+        editor.requestFocus();
+        editor.selectAll();
+        boolean[] committed = {false};
+        Runnable commit = () -> {
+            if (committed[0]) return;
+            committed[0] = true;
+            String text = editor.getText().trim();
+            long quantity = 0;
+            try {
+                if (!text.isEmpty()) quantity = Long.parseLong(text);
+            } catch (NumberFormatException exception) {
+                showError("Кількість має бути цілим числом.", exception);
+            }
+            String key = Project.assignmentKey(operation.getId(), worker.getId());
+            if (quantity <= 0) project.getAssignments().remove(key);
+            else project.putAssignment(new WorkAssignment(operation.getId(), worker.getId(), quantity));
+            if (quantity != current) unsavedChanges = true;
+            renderTable();
+        };
+        editor.setOnAction(event -> commit.run());
+        editor.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                committed[0] = true;
+                renderTable();
+            }
+        });
+        editor.focusedProperty().addListener((observable, wasFocused, isFocused) -> {
+            if (!isFocused) commit.run();
+        });
+    }
+
+    private Label operationRightCell(Operation operation) {
+        if (perWorkerMode) {
+            Worker worker = workerModeComboBox.getValue();
+            BigDecimal pay = worker == null ? BigDecimal.ZERO
+                    : calculator.calculateRowWorkerPay(project, operation, worker.getId());
+            long quantity = worker == null ? 0 : assignmentQuantity(operation.getId(), worker.getId());
+        return tableCell(quantity == 0 ? "—" : UiFormatters.money(pay),
+                    "workspace-right-row" + (quantity > 0 ? " emphasized-cell" : ""), rightColumnWidth, 72);
+        }
+        long total = calculator.calculateTotalOperationQty(project, operation.getId());
+        return tableCell(total == 0 ? "—" : Long.toString(total), "workspace-right-row emphasized-cell",
+                rightColumnWidth, 72);
+    }
+
+    private long assignmentQuantity(UUID operationId, UUID workerId) {
+        WorkAssignment assignment = project.getAssignment(operationId, workerId);
+        return assignment == null ? 0 : assignment.getQuantity();
+    }
+
+    private HBox createRightHeader(String title) {
+        Label label = tableCell(title, "workspace-header-cell centered-cell right-header-cell", rightColumnWidth, 76);
+        HBox wrapper = new HBox(label);
+        wrapper.setMinWidth(rightColumnWidth);
+        wrapper.setPrefWidth(rightColumnWidth);
+        return wrapper;
+    }
+
+    private VBox createRightRows(VBox rows) {
+        rows.setMinWidth(rightColumnWidth);
+        rows.setPrefWidth(rightColumnWidth);
+        rows.setMaxWidth(rightColumnWidth);
+        return rows;
+    }
+
+    private HBox createFooterLabel(double width) {
+        Label label = tableCell("Нараховано, ₴", "workspace-footer-label", width, 62);
+        HBox wrapper = new HBox(label);
+        wrapper.setMinWidth(width);
+        wrapper.setPrefWidth(width);
+        return wrapper;
+    }
+
+    private HBox createFooterTotal() {
+        BigDecimal total = perWorkerMode && workerModeComboBox.getValue() != null
+                ? calculator.calculateTotalWorkerPay(project, workerModeComboBox.getValue().getId())
+                : calculator.calculateTotalProjectPay(project);
+        Label label = tableCell(UiFormatters.money(total), "workspace-footer-total", rightColumnWidth, 62);
+        HBox wrapper = new HBox(label);
+        wrapper.setMinWidth(rightColumnWidth);
+        wrapper.setPrefWidth(rightColumnWidth);
+        return wrapper;
+    }
+
+    private Label workerHeaderCell(Worker worker) {
+        HBox content = new HBox(10);
+        content.setAlignment(Pos.CENTER_LEFT);
+        content.setPadding(new Insets(0, 12, 0, 12));
+        Label badge = badge(worker, true);
+        Label name = new Label(worker.getFullName());
+        name.getStyleClass().add("worker-column-name");
+        name.setWrapText(true);
+        name.setMaxWidth(tableWorkerColumnWidth - 70);
+        content.getChildren().addAll(badge, name);
+        content.getStyleClass().add("worker-header-cell");
+        content.setMinWidth(tableWorkerColumnWidth);
+        content.setPrefWidth(tableWorkerColumnWidth);
+        content.setMaxWidth(tableWorkerColumnWidth);
+        Tooltip.install(content, new Tooltip(worker.getFullName() + " · " +
+                projectWorkerCategory(worker)));
+        return asHeaderLabel(content);
+    }
+
+    private Label asHeaderLabel(HBox content) {
+        Label holder = new Label();
+        holder.setGraphic(content);
+        holder.getStyleClass().add("workspace-worker-header-holder");
+        holder.setMinWidth(tableWorkerColumnWidth);
+        holder.setPrefWidth(tableWorkerColumnWidth);
+        holder.setMaxWidth(tableWorkerColumnWidth);
+        holder.setMinHeight(76);
+        holder.setPrefHeight(76);
+        return holder;
+    }
+
+    private Label badge(Worker worker, boolean large) {
+        Label badge = new Label(UiFormatters.initials(worker.getFullName()));
+        badge.getStyleClass().add(large ? "workspace-worker-badge-large" : "workspace-worker-badge");
+        Color accent = safeColor(worker.getAccentColor());
+        Color pastel = accent.interpolate(Color.WHITE, 0.82);
+        badge.setStyle("-fx-background-color: " + toHex(pastel) + "; -fx-text-fill: " + toHex(accent) + ";");
+        return badge;
+    }
+
+    private Label tableLabel(String text, String styleClass) {
+        Label label = new Label(text);
+        label.getStyleClass().addAll("workspace-data-cell");
+        for (String style : styleClass.split(" ")) if (!style.isBlank()) label.getStyleClass().add(style);
+        label.setAlignment(Pos.CENTER);
+        label.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        return label;
+    }
+
+    private Label tableCell(String text, String styleClass, double width, double height) {
+        Label label = tableLabel(text, styleClass);
+        label.setMinWidth(width);
+        label.setPrefWidth(width);
+        label.setMaxWidth(width);
+        label.setMinHeight(height);
+        label.setPrefHeight(height);
+        label.setWrapText(true);
+        return label;
+    }
+
+    private void addColumnConstraints(GridPane grid, double... widths) {
+        for (double width : widths) {
+            ColumnConstraints constraint = new ColumnConstraints(width, width, width);
+            grid.getColumnConstraints().add(constraint);
+        }
+    }
+
+    private void addHeaderCell(GridPane grid, String text, int column, double width, String extraStyle) {
+        Label label = tableCell(text, "workspace-header-cell " + extraStyle, width, 76);
+        grid.add(label, column, 0);
+    }
+
+    private Label headerPlaceholder(String text, double width) {
+        return tableCell(text, "workspace-header-cell centered-cell", width, 76);
+    }
+
+    private Label categoryBand(String category, double width, boolean showName) {
+        String arrow = collapsedCategories.contains(category) ? "›   " : "⌄   ";
+        Label label = tableCell(showName ? arrow + category : "", "category-band", width, 48);
+        if (showName) {
+            label.setAlignment(Pos.CENTER_LEFT);
+            label.setOnMouseClicked(event -> {
+                if (!collapsedCategories.add(category)) collapsedCategories.remove(category);
+                renderTable();
+            });
+            label.setTooltip(new Tooltip("Згорнути або розгорнути категорію"));
+        }
+        return label;
+    }
+
+    private Label emptyLeftRow(double width, String message) {
+        Label label = tableCell(message,
+                "workspace-empty-cell left-empty-cell", width, 116);
+        label.setAlignment(Pos.CENTER_LEFT);
+        return label;
+    }
+
+    private Label emptyCenterRow(double width) {
+        return tableCell("", "workspace-empty-cell", width, 116);
+    }
+
+    private Label emptyRightRow() {
+        return tableCell("", "workspace-empty-cell", rightColumnWidth, 116);
+    }
+
+    private Region spacer(double height) {
+        Region region = new Region();
+        region.setMinHeight(height);
+        region.setPrefHeight(height);
+        region.setMaxHeight(height);
+        return region;
+    }
+
+    private Region spacer(double width, double height) {
+        Region region = new Region();
+        region.setMinWidth(width);
+        region.setPrefWidth(width);
+        region.setMaxWidth(width);
+        region.setMinHeight(height);
+        region.setPrefHeight(height);
+        region.setMaxHeight(height);
+        return region;
+    }
+
+    private void showWorkerPopover() {
+        pendingWorkerIds.clear();
+        workerPopup = new Popup();
+        workerPopup.setAutoHide(true);
+        workerPopup.setAutoFix(true);
+        VBox popupContent = new VBox(14);
+        popupContent.getStyleClass().add("worker-popover");
+        popupContent.setPrefWidth(380);
+        popupContent.setMaxHeight(640);
+        var stylesheet = ProjectWorkspaceController.class.getResource(
+                "/ua/ternopil/pinaccounting/pinaccounting/styles.css");
+        if (stylesheet != null) popupContent.getStylesheets().add(stylesheet.toExternalForm());
+        Label title = new Label("Додати до проєкту");
+        title.getStyleClass().add("popover-title");
+        workerSearchField = new TextField();
+        workerSearchField.setPromptText("Пошук за ім'ям");
+        workerSearchField.getStyleClass().add("form-field");
+        workerCategoryCombo = new ComboBox<>();
+        workerCategoryCombo.setEditable(true);
+        workerCategoryCombo.setPromptText("Категорія для працівників");
+        workerCategoryCombo.getStyleClass().add("form-field");
+        workerCategoryCombo.setMaxWidth(Double.MAX_VALUE);
+        Set<String> categories = new LinkedHashSet<>(project.getCategories());
+        data.getWorkers().stream().map(Worker::getPosition).filter(Objects::nonNull)
+                .map(String::trim).filter(value -> !value.isBlank()).forEach(categories::add);
+        workerCategoryCombo.getItems().setAll(categories);
+        workerChoices = new VBox(5);
+        ScrollPane choicesScroll = new ScrollPane(workerChoices);
+        choicesScroll.setFitToWidth(true);
+        choicesScroll.setPrefViewportHeight(300);
+        choicesScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        choicesScroll.getStyleClass().add("popover-list-scroll");
+        Button quickCreate = new Button("+ Створити нового працівника");
+        quickCreate.getStyleClass().add("popover-quick-create");
+        quickCreate.setMaxWidth(Double.MAX_VALUE);
+        quickCreate.setOnAction(event -> handleQuickCreateWorker());
+        popupAddButton = new Button("Додати до проєкту");
+        popupAddButton.getStyleClass().add("primary-button");
+        popupAddButton.setMaxWidth(Double.MAX_VALUE);
+        popupAddButton.setOnAction(event -> applyWorkerSelection());
+        popupContent.getChildren().addAll(title, workerSearchField, workerCategoryCombo,
+                choicesScroll, quickCreate, popupAddButton);
+        workerSearchField.textProperty().addListener((observable, previous, current) -> renderWorkerChoices());
+        workerCategoryCombo.getEditor().textProperty().addListener((observable, previous, current) -> renderWorkerChoices());
+        renderWorkerChoices();
+        workerPopup.getContent().setAll(popupContent);
+        Point2D point = addWorkerButton.localToScreen(0, addWorkerButton.getHeight());
+        if (point != null) workerPopup.show(addWorkerButton, point.getX(), point.getY());
+    }
+
+    private void renderWorkerChoices() {
+        if (workerChoices == null || project == null) return;
+        workerChoices.getChildren().clear();
+        String query = workerSearchField == null || workerSearchField.getText() == null
+                ? "" : workerSearchField.getText().trim().toLowerCase(java.util.Locale.ROOT);
+        List<Worker> matches = data.getWorkers().stream().filter(Objects::nonNull)
+                .filter(worker -> worker.getFullName().toLowerCase(java.util.Locale.ROOT).contains(query))
+                .sorted(Comparator.comparing(Worker::getFullName, String.CASE_INSENSITIVE_ORDER)).toList();
+        if (matches.isEmpty()) {
+            Label empty = new Label(data.getWorkers().isEmpty()
+                    ? "У довіднику ще немає працівників." : "За вашим запитом нікого не знайдено.");
+            empty.getStyleClass().add("popover-empty");
+            empty.setWrapText(true);
+            workerChoices.getChildren().add(empty);
+        }
+        for (Worker worker : matches) workerChoices.getChildren().add(workerChoiceRow(worker));
+        popupAddButton.setDisable(pendingWorkerIds.isEmpty());
+    }
+
+    private HBox workerChoiceRow(Worker worker) {
+        boolean included = project.getWorkerIds().contains(worker.getId());
+        boolean selected = pendingWorkerIds.contains(worker.getId());
+        HBox row = new HBox(10);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(10, 8, 10, 8));
+        row.getStyleClass().add("popover-worker-row");
+        if (selected) row.getStyleClass().add("popover-worker-selected");
+        Label badge = badge(worker, false);
+        VBox text = new VBox(2);
+        HBox.setHgrow(text, Priority.ALWAYS);
+        Label name = new Label(worker.getFullName());
+        name.getStyleClass().add("popover-worker-name");
+        Label position = new Label(project.getWorkerCategories().getOrDefault(worker.getId().toString(),
+                worker.getPosition()));
+        position.getStyleClass().add("popover-worker-position");
+        text.getChildren().addAll(name, position);
+        Label check = new Label(included ? "У проєкті" : selected ? "✓" : "");
+        check.getStyleClass().add(included ? "popover-already-added" : "popover-check");
+        row.getChildren().addAll(badge, text, check);
+        if (!included) {
+            row.setOnMouseClicked(event -> {
+                if (!pendingWorkerIds.add(worker.getId())) pendingWorkerIds.remove(worker.getId());
+                renderWorkerChoices();
+            });
+        }
+        return row;
+    }
+
+    private void handleQuickCreateWorker() {
+        workerPopup.hide();
+        Worker worker = createWorkerAction.get();
+        if (worker != null) {
+            pendingWorkerIds.add(worker.getId());
+            unsavedChanges = true;
+        }
+        showWorkerPopover();
+        if (worker != null) pendingWorkerIds.add(worker.getId());
+        renderWorkerChoices();
+    }
+
+    private void applyWorkerSelection() {
+        String chosenCategory = workerCategoryCombo.getEditor().getText() == null
+                ? "" : workerCategoryCombo.getEditor().getText().trim();
+        boolean changed = false;
+        for (UUID workerId : pendingWorkerIds) {
+            if (!project.getWorkerIds().contains(workerId)) {
+                project.getWorkerIds().add(workerId);
+                changed = true;
+            }
+            if (!chosenCategory.isBlank()
+                    && !Objects.equals(project.getWorkerCategories().get(workerId.toString()), chosenCategory)) {
+                project.getWorkerCategories().put(workerId.toString(), chosenCategory);
+                changed = true;
+            }
+        }
+        if (changed) unsavedChanges = true;
+        workerPopup.hide();
+        pendingWorkerIds.clear();
+        workerModeComboBox.setItems(FXCollections.observableArrayList(projectWorkers()));
+        if (workerModeComboBox.getValue() == null && !workerModeComboBox.getItems().isEmpty()) {
+            workerModeComboBox.getSelectionModel().selectFirst();
+        }
+        renderTable();
+    }
+
+    private String projectWorkerCategory(Worker worker) {
+        return project.getWorkerCategories().getOrDefault(worker.getId().toString(), worker.getPosition());
+    }
+
+    private void showError(String message, Exception exception) {
+        exception.printStackTrace();
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.initOwner(owner);
+        alert.setTitle("Помилка");
+        alert.setHeaderText(message);
+        alert.setContentText(exception.getMessage());
+        alert.showAndWait();
+    }
+
+    private Color safeColor(String value) {
+        try { return Color.web(value == null ? "#7B16F5" : value); }
+        catch (IllegalArgumentException exception) { return Color.web("#7B16F5"); }
+    }
+
+    private String toHex(Color color) {
+        return String.format("#%02X%02X%02X", Math.round(color.getRed() * 255),
+                Math.round(color.getGreen() * 255), Math.round(color.getBlue() * 255));
+    }
+
+    private String safeFileName(String value) {
+        return value.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
     }
 }

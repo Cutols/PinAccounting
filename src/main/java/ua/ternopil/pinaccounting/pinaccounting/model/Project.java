@@ -15,6 +15,7 @@ public class Project {
     private List<String> categories = new ArrayList<>();
     private List<Operation> operations = new ArrayList<>();
     private Map<String, WorkAssignment> assignments = new LinkedHashMap<>();
+    private Map<String, String> workerCategories = new LinkedHashMap<>();
 
     public Project() {
     }
@@ -98,5 +99,13 @@ public class Project {
 
     public void setAssignments(Map<String, WorkAssignment> assignments) {
         this.assignments = assignments == null ? new LinkedHashMap<>() : assignments;
+    }
+
+    public Map<String, String> getWorkerCategories() {
+        return workerCategories;
+    }
+
+    public void setWorkerCategories(Map<String, String> workerCategories) {
+        this.workerCategories = workerCategories == null ? new LinkedHashMap<>() : workerCategories;
     }
 }

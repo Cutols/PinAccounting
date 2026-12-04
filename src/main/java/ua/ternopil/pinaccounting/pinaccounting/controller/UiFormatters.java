@@ -21,6 +21,16 @@ final class UiFormatters {
         return format.format(value) + " ₴";
     }
 
+    static String decimal(BigDecimal amount) {
+        BigDecimal value = amount == null ? BigDecimal.ZERO : amount.setScale(2, RoundingMode.HALF_UP);
+        DecimalFormatSymbols symbols = DecimalFormatSymbols.getInstance(Locale.forLanguageTag("uk-UA"));
+        symbols.setGroupingSeparator(' ');
+        symbols.setDecimalSeparator(',');
+        DecimalFormat format = new DecimalFormat("#,##0.00", symbols);
+        format.setGroupingUsed(true);
+        return format.format(value);
+    }
+
     static String initials(String fullName) {
         if (fullName == null || fullName.isBlank()) {
             return "?";
