@@ -89,7 +89,6 @@ public class ProjectWorkspaceController {
     private ScrollPane footerWorkerScroll;
     private Popup workerPopup;
     private TextField workerSearchField;
-    private ComboBox<String> workerCategoryCombo;
     private VBox workerChoices;
     private Button popupAddButton;
     private double leftWidth = 600;
@@ -769,15 +768,6 @@ public class ProjectWorkspaceController {
         workerSearchField = new TextField();
         workerSearchField.setPromptText("Пошук за ім'ям");
         workerSearchField.getStyleClass().add("form-field");
-        workerCategoryCombo = new ComboBox<>();
-        workerCategoryCombo.setEditable(true);
-        workerCategoryCombo.setPromptText("Категорія для працівників");
-        workerCategoryCombo.getStyleClass().add("form-field");
-        workerCategoryCombo.setMaxWidth(Double.MAX_VALUE);
-        Set<String> categories = new LinkedHashSet<>(project.getCategories());
-        data.getWorkers().stream().map(Worker::getPosition).filter(Objects::nonNull)
-                .map(String::trim).filter(value -> !value.isBlank()).forEach(categories::add);
-        workerCategoryCombo.getItems().setAll(categories);
         workerChoices = new VBox(5);
         ScrollPane choicesScroll = new ScrollPane(workerChoices);
         choicesScroll.setFitToWidth(true);
@@ -792,10 +782,8 @@ public class ProjectWorkspaceController {
         popupAddButton.getStyleClass().add("primary-button");
         popupAddButton.setMaxWidth(Double.MAX_VALUE);
         popupAddButton.setOnAction(event -> applyWorkerSelection());
-        popupContent.getChildren().addAll(title, workerSearchField, workerCategoryCombo,
-                choicesScroll, quickCreate, popupAddButton);
+        popupContent.getChildren().addAll(title, workerSearchField, choicesScroll, quickCreate, popupAddButton);
         workerSearchField.textProperty().addListener((observable, previous, current) -> renderWorkerChoices());
-        workerCategoryCombo.getEditor().textProperty().addListener((observable, previous, current) -> renderWorkerChoices());
         renderWorkerChoices();
         workerPopup.getContent().setAll(popupContent);
         Point2D point = addWorkerButton.localToScreen(0, addWorkerButton.getHeight());
@@ -863,17 +851,10 @@ public class ProjectWorkspaceController {
     }
 
     private void applyWorkerSelection() {
-        String chosenCategory = workerCategoryCombo.getEditor().getText() == null
-                ? "" : workerCategoryCombo.getEditor().getText().trim();
         boolean changed = false;
         for (UUID workerId : pendingWorkerIds) {
             if (!project.getWorkerIds().contains(workerId)) {
                 project.getWorkerIds().add(workerId);
-                changed = true;
-            }
-            if (!chosenCategory.isBlank()
-                    && !Objects.equals(project.getWorkerCategories().get(workerId.toString()), chosenCategory)) {
-                project.getWorkerCategories().put(workerId.toString(), chosenCategory);
                 changed = true;
             }
         }
