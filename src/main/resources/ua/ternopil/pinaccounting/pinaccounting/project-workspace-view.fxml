@@ -55,9 +55,12 @@
                 </ComboBox>
             </HBox>
             <Region HBox.hgrow="ALWAYS" />
-            <Button text="+ Додати операцію" onAction="#handleAddOperation" styleClass="workspace-outline-button" />
+            <Button fx:id="addOperationButton" text="+ Додати операцію" onAction="#handleAddOperation"
+                    styleClass="workspace-outline-button" />
             <Button fx:id="addWorkerButton" text="+ Додати працівника  ⌄" onAction="#handleAddWorker"
                     styleClass="workspace-outline-button" />
+            <Button fx:id="issueOperationButton" text="+ Видати операцію" onAction="#handleIssueOperation"
+                    visible="false" managed="false" styleClass="primary-button" />
         </HBox>
 
         <VBox fx:id="tableCard" VBox.vgrow="ALWAYS" spacing="0.0" styleClass="workspace-table-card">

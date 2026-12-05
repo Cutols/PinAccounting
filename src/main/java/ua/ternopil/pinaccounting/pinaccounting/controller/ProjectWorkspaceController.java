@@ -66,7 +66,9 @@ public class ProjectWorkspaceController {
     @FXML private ToggleButton workerModeButton;
     @FXML private HBox workerModeControls;
     @FXML private ComboBox<Worker> workerModeComboBox;
+    @FXML private Button addOperationButton;
     @FXML private Button addWorkerButton;
+    @FXML private Button issueOperationButton;
     @FXML private VBox tableCard;
     @FXML private HBox tableHeader;
     @FXML private ScrollPane tableVerticalScroll;
@@ -102,6 +104,8 @@ public class ProjectWorkspaceController {
         workerModeComboBox.setCellFactory(list -> workerModeCell(false));
         workerModeComboBox.setButtonCell(workerModeCell(true));
         workerModeComboBox.setOnAction(event -> renderTable());
+        workerModeComboBox.valueProperty().addListener((observable, previous, current) ->
+                issueOperationButton.setDisable(current == null));
         tableCard.widthProperty().addListener((observable, previous, current) -> {
             if (project != null && Math.abs(current.doubleValue() - previous.doubleValue()) > 3) renderTable();
         });
@@ -196,6 +200,13 @@ public class ProjectWorkspaceController {
         perWorkerMode = workerModeButton.isSelected();
         workerModeControls.setVisible(perWorkerMode);
         workerModeControls.setManaged(perWorkerMode);
+        addOperationButton.setVisible(!perWorkerMode);
+        addOperationButton.setManaged(!perWorkerMode);
+        addWorkerButton.setVisible(!perWorkerMode);
+        addWorkerButton.setManaged(!perWorkerMode);
+        issueOperationButton.setVisible(perWorkerMode);
+        issueOperationButton.setManaged(perWorkerMode);
+        issueOperationButton.setDisable(workerModeComboBox.getValue() == null);
         renderTable();
     }
 
@@ -223,6 +234,39 @@ public class ProjectWorkspaceController {
         } catch (IOException exception) {
             showError("Не вдалося відкрити форму операції", exception);
         }
+    }
+
+    @FXML
+    private void handleIssueOperation() {
+        Worker worker = workerModeComboBox.getValue();
+        if (worker == null) return;
+        try {
+            FXMLLoader loader = new FXMLLoader(ProjectWorkspaceController.class.getResource(
+                    "/ua/ternopil/pinaccounting/pinaccounting/issue-operation-dialog.fxml"));
+            Parent dialog = loader.load();
+            IssueOperationDialogController controller = loader.getController();
+            controller.configure(project, worker, calculator,
+                    (operation, quantity) -> saveIssuedOperation(worker, operation, quantity));
+            ModalWindow.showAndWait(owner, dialog);
+        } catch (IOException exception) {
+            showError("Не вдалося відкрити форму видачі операції", exception);
+        }
+    }
+
+    private boolean saveIssuedOperation(Worker worker, Operation operation, long quantity) {
+        WorkAssignment previousAssignment = project.getAssignment(operation.getId(), worker.getId());
+        boolean hadUnsavedChanges = unsavedChanges;
+        project.putAssignment(new WorkAssignment(operation.getId(), worker.getId(), quantity));
+        if (saveAction.getAsBoolean()) {
+            unsavedChanges = false;
+            renderTable();
+            return true;
+        }
+        String key = Project.assignmentKey(operation.getId(), worker.getId());
+        if (previousAssignment == null) project.getAssignments().remove(key);
+        else project.putAssignment(previousAssignment);
+        unsavedChanges = hadUnsavedChanges;
+        return false;
     }
 
     @FXML

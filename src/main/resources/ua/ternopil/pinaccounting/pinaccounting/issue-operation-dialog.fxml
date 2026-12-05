@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import java.lang.String?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="ua.ternopil.pinaccounting.pinaccounting.controller.IssueOperationDialogController"
+      spacing="18.0" prefWidth="540.0" maxWidth="600.0" prefHeight="500.0" maxHeight="560.0">
+    <styleClass>
+        <String fx:value="modal-card" />
+        <String fx:value="issue-operation-dialog" />
+    </styleClass>
+    <HBox alignment="CENTER_LEFT" styleClass="modal-heading">
+        <VBox spacing="3.0">
+            <Label text="Видати операцію" styleClass="modal-title" />
+            <Label fx:id="workerNameLabel" styleClass="issue-worker-name" />
+        </VBox>
+        <Region HBox.hgrow="ALWAYS" />
+        <Button text="×" onAction="#handleCancel" styleClass="close-button" />
+    </HBox>
+    <VBox spacing="8.0">
+        <Label text="Категорія" styleClass="form-label" />
+        <ComboBox fx:id="categoryComboBox" maxWidth="Infinity" promptText="Оберіть категорію"
+                  styleClass="form-field" />
+    </VBox>
+    <VBox spacing="8.0">
+        <Label text="Операція" styleClass="form-label" />
+        <ComboBox fx:id="operationComboBox" maxWidth="Infinity" promptText="Оберіть операцію"
+                  styleClass="form-field" />
+    </VBox>
+    <VBox spacing="8.0">
+        <Label text="Кількість, шт." styleClass="form-label" />
+        <TextField fx:id="quantityField" promptText="Введіть ціле число більше нуля"
+                   styleClass="form-field" />
+        <Label fx:id="errorLabel" visible="false" managed="false" styleClass="field-error" />
+    </VBox>
+    <VBox spacing="10.0" styleClass="issue-operation-preview">
+        <HBox alignment="CENTER_LEFT">
+            <Label text="Розцінка за штуку" styleClass="unit-price-label" />
+            <Region HBox.hgrow="ALWAYS" />
+            <Label fx:id="unitPricePreview" text="— ₴/шт." styleClass="unit-price-value" />
+        </HBox>
+        <HBox alignment="CENTER_LEFT">
+            <Label text="Нараховано за операцію" styleClass="unit-price-label" />
+            <Region HBox.hgrow="ALWAYS" />
+            <Label fx:id="totalPayPreview" text="— ₴" styleClass="issue-total-value" />
+        </HBox>
+    </VBox>
+    <HBox alignment="CENTER_RIGHT" spacing="10.0" styleClass="modal-actions">
+        <Button text="Скасувати" onAction="#handleCancel" styleClass="outline-button" />
+        <Button text="Видати операцію" onAction="#handleSubmit" styleClass="primary-button" />
+    </HBox>
+</VBox>

@@ -1030,6 +1030,28 @@
     -fx-spacing: 17px;
 }
 
+.issue-operation-dialog {
+    -fx-padding: 24px;
+    -fx-spacing: 16px;
+}
+
+.issue-worker-name {
+    -fx-text-fill: #6D7690;
+    -fx-font-size: 15px;
+}
+
+.issue-operation-preview {
+    -fx-background-color: #EFE7FF;
+    -fx-background-radius: 9px;
+    -fx-padding: 15px 16px;
+}
+
+.issue-total-value {
+    -fx-text-fill: #6B12D9;
+    -fx-font-size: 18px;
+    -fx-font-weight: 700;
+}
+
 .operation-input-row {
     -fx-spacing: 16px;
 }
