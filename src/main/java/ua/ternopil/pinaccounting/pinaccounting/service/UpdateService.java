@@ -24,7 +24,7 @@ import java.util.function.BooleanSupplier;
 
 /** Checks public GitHub Releases without interfering with offline use. */
 public class UpdateService {
-    public static final String CURRENT_VERSION = "1.0.0";
+    public static final String CURRENT_VERSION = "1.0.1";
 
     private static final String GITHUB_OWNER = "Cutols";
     private static final String GITHUB_REPO = "PinAccounting";
@@ -33,11 +33,6 @@ public class UpdateService {
             "https://api.github.com/repos/" + GITHUB_OWNER + "/" + GITHUB_REPO + "/releases/latest");
     private static final String DOWNLOAD_URL_PREFIX = "https://github.com/" + GITHUB_OWNER + "/" + GITHUB_REPO
             + "/releases/download/";
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
-
     private final BooleanSupplier beforeInstallerStart;
 
     public UpdateService() {
@@ -71,7 +66,7 @@ public class UpdateService {
                     .header("X-GitHub-Api-Version", API_VERSION)
                     .GET()
                     .build();
-            HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = createHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) return null;
 
             JsonObject release = JsonParser.parseString(response.body()).getAsJsonObject();
@@ -109,7 +104,8 @@ public class UpdateService {
                         .header("Accept", "application/octet-stream")
                         .GET()
                         .build();
-                HttpResponse<InputStream> response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
+                HttpResponse<InputStream> response = createHttpClient()
+                        .send(request, HttpResponse.BodyHandlers.ofInputStream());
                 if (response.statusCode() != 200) {
                     response.body().close();
                     throw new IOException("GitHub returned HTTP " + response.statusCode());
@@ -157,6 +153,13 @@ public class UpdateService {
         } catch (IllegalArgumentException exception) {
             return false;
         }
+    }
+
+    private static HttpClient createHttpClient() {
+        return HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(5))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
     }
 
     private static String stringProperty(JsonObject object, String key) {

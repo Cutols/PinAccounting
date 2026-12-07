@@ -118,6 +118,7 @@ public class MainController {
 
     private void updateZoomDisplay() {
         if (zoomPane != null) zoomPane.setZoomFactor(zoomScale);
+        if (activeWorkspace != null) activeWorkspace.setUiScale(zoomScale);
         if (zoomIndicatorButton != null) {
             zoomIndicatorButton.setText((int) Math.round(zoomScale * 100) + "%");
         }
@@ -162,6 +163,7 @@ public class MainController {
             HomeController controller = loader.getController();
             controller.configure(data, calculator, this::createProject, this::openProject);
             contentHost.getChildren().setAll((Parent) loader.getRoot());
+            if (zoomPane != null) zoomPane.refreshRenderingHints();
             setActiveNavigation(homeNavButton);
         } catch (Exception exception) {
             showScreenError("Не вдалося відкрити головну сторінку", exception);
@@ -175,6 +177,7 @@ public class MainController {
             EmployeesController controller = loader.getController();
             controller.configure(data, calculator, this::createWorker, this::editWorker);
             contentHost.getChildren().setAll((Parent) loader.getRoot());
+            if (zoomPane != null) zoomPane.refreshRenderingHints();
             setActiveNavigation(employeesNavButton);
         } catch (Exception exception) {
             showScreenError("Не вдалося відкрити список співробітників", exception);
@@ -190,6 +193,7 @@ public class MainController {
                     () -> navigateFromWorkspace(this::showHome), this::saveData,
                     () -> createWorkerForProject(project));
             contentHost.getChildren().setAll((Parent) loader.getRoot());
+            if (zoomPane != null) zoomPane.refreshRenderingHints();
             setActiveNavigation(null);
         } catch (Exception exception) {
             showScreenError("Не вдалося відкрити проєкт", exception);

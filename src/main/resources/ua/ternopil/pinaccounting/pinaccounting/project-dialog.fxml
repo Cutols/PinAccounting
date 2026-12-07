@@ -8,9 +8,10 @@
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:id="dialogCard"
       fx:controller="ua.ternopil.pinaccounting.pinaccounting.controller.ProjectDialogController"
       alignment="TOP_LEFT" spacing="18.0" prefWidth="470.0" maxWidth="470.0"
-      prefHeight="250.0" maxHeight="280.0" styleClass="modal-card">
+      styleClass="modal-card">
     <HBox alignment="CENTER_LEFT" styleClass="modal-heading">
         <Label text="Новий проєкт" styleClass="modal-title" />
         <Region HBox.hgrow="ALWAYS" />

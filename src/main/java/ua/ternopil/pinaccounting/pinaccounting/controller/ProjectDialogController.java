@@ -3,8 +3,12 @@ package ua.ternopil.pinaccounting.pinaccounting.controller;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 
 public class ProjectDialogController {
+    @FXML
+    private VBox dialogCard;
     @FXML
     private TextField projectNameField;
     @FXML
@@ -12,6 +16,12 @@ public class ProjectDialogController {
 
     private boolean confirmed;
     private String projectName;
+
+    @FXML
+    private void initialize() {
+        dialogCard.setMaxWidth(Region.USE_PREF_SIZE);
+        dialogCard.setMaxHeight(Region.USE_PREF_SIZE);
+    }
 
     @FXML
     private void handleCreate() {

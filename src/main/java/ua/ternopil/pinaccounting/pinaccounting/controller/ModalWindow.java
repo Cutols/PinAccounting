@@ -16,7 +16,8 @@ final class ModalWindow {
     }
 
     static void showAndWait(Stage owner, Parent content) {
-        Stage modal = new Stage(StageStyle.TRANSPARENT);
+        Stage modal = new Stage();
+        modal.initStyle(StageStyle.TRANSPARENT);
         modal.initOwner(owner);
         modal.initModality(Modality.APPLICATION_MODAL);
         modal.setResizable(false);
@@ -24,19 +25,24 @@ final class ModalWindow {
         StackPane backdrop = new StackPane(content);
         backdrop.getStyleClass().add("modal-backdrop");
         ZoomPane zoomRoot = new ZoomPane(backdrop);
+        zoomRoot.setStyle("-fx-background-color: transparent;");
+        double zoomFactor = 1.0;
         if (owner.getScene().getRoot() instanceof ZoomPane ownerZoom) {
-            zoomRoot.setZoomFactor(ownerZoom.getZoomFactor());
+            zoomFactor = ownerZoom.getZoomFactor();
         }
-        Scene scene = new Scene(zoomRoot, owner.getScene().getWidth(), owner.getScene().getHeight(), Color.TRANSPARENT);
+        Scene ownerScene = owner.getScene();
+        Scene modalScene = new Scene(zoomRoot, ownerScene.getWidth(), ownerScene.getHeight());
+        modalScene.setFill(Color.TRANSPARENT);
         URL stylesheet = ModalWindow.class.getResource("/ua/ternopil/pinaccounting/pinaccounting/styles.css");
         if (stylesheet != null) {
-            scene.getStylesheets().add(stylesheet.toExternalForm());
+            modalScene.getStylesheets().add(stylesheet.toExternalForm());
         }
-        modal.setScene(scene);
-        modal.setWidth(owner.getScene().getWidth());
-        modal.setHeight(owner.getScene().getHeight());
-        modal.setX(owner.getX() + (owner.getWidth() - modal.getWidth()) / 2);
-        modal.setY(owner.getY() + (owner.getHeight() - modal.getHeight()) / 2);
+        modal.setScene(modalScene);
+        zoomRoot.setZoomFactor(zoomFactor);
+        modal.setWidth(ownerScene.getWidth());
+        modal.setHeight(ownerScene.getHeight());
+        modal.setX(ownerScene.getWindow().getX() + ownerScene.getX());
+        modal.setY(ownerScene.getWindow().getY() + ownerScene.getY());
         modal.showAndWait();
     }
 }
