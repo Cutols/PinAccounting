@@ -22,6 +22,7 @@ import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -29,6 +30,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.SVGPath;
 import javafx.stage.FileChooser;
 import javafx.stage.Popup;
 import javafx.stage.Stage;
@@ -870,9 +872,36 @@ public class ProjectWorkspaceController {
                 worker.getPosition()));
         position.getStyleClass().add("popover-worker-position");
         text.getChildren().addAll(name, position);
-        Label check = new Label(included ? "У проєкті" : selected ? "✓" : "");
-        check.getStyleClass().add(included ? "popover-already-added" : "popover-check");
-        row.getChildren().addAll(badge, text, check);
+        HBox actions = new HBox(5);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        actions.setMinWidth(94);
+        actions.setPrefWidth(94);
+        actions.setMaxWidth(94);
+        actions.getStyleClass().add("popover-row-actions");
+        if (included) {
+            Label status = new Label("У проєкті");
+            status.getStyleClass().add("popover-already-added");
+            Button removeButton = new Button();
+            removeButton.getStyleClass().add("popover-remove-button");
+            removeButton.setFocusTraversable(false);
+            SVGPath icon = new SVGPath();
+            icon.setContent("M5 2H11V3H14V4H2V3H5V2ZM4 5H12L11.4 14H4.6L4 5ZM6 6V12M10 6V12");
+            icon.getStyleClass().add("popover-remove-icon");
+            removeButton.setGraphic(icon);
+            Tooltip.install(removeButton, new Tooltip("Видалити з проєкту"));
+            removeButton.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> event.consume());
+            removeButton.setOnAction(event -> {
+                event.consume();
+                if (confirmRemoveWorker(worker)) removeWorkerFromProject(worker);
+            });
+            actions.getChildren().addAll(status, removeButton);
+        } else {
+            Label check = new Label(selected ? "✓" : "");
+            check.getStyleClass().add("popover-check");
+            check.setMinWidth(22);
+            actions.getChildren().add(check);
+        }
+        row.getChildren().addAll(badge, text, actions);
         if (!included) {
             row.setOnMouseClicked(event -> {
                 if (!pendingWorkerIds.add(worker.getId())) pendingWorkerIds.remove(worker.getId());
@@ -880,6 +909,62 @@ public class ProjectWorkspaceController {
             });
         }
         return row;
+    }
+
+    private boolean confirmRemoveWorker(Worker worker) {
+        try {
+            FXMLLoader loader = new FXMLLoader(ProjectWorkspaceController.class.getResource(
+                    "/ua/ternopil/pinaccounting/pinaccounting/remove-worker-confirmation.fxml"));
+            Parent dialog = loader.load();
+            RemoveWorkerDialogController controller = loader.getController();
+            controller.configure(worker.getFullName());
+            ModalWindow.showAndWait(owner, dialog);
+            return controller.isConfirmed();
+        } catch (IOException exception) {
+            showError("Не вдалося відкрити підтвердження видалення", exception);
+            return false;
+        }
+    }
+
+    private void removeWorkerFromProject(Worker worker) {
+        UUID workerId = worker.getId();
+        List<UUID> previousWorkerIds = new ArrayList<>(project.getWorkerIds());
+        Map<String, WorkAssignment> previousAssignments = new LinkedHashMap<>(project.getAssignments());
+        Map<String, String> previousWorkerCategories = new LinkedHashMap<>(project.getWorkerCategories());
+        boolean hadUnsavedChanges = unsavedChanges;
+
+        project.getWorkerIds().removeIf(workerId::equals);
+        project.getAssignments().entrySet().removeIf(entry -> {
+            WorkAssignment assignment = entry.getValue();
+            return assignment == null
+                    ? entry.getKey() != null && entry.getKey().endsWith("_" + workerId)
+                    : workerId.equals(assignment.getWorkerId());
+        });
+        project.getWorkerCategories().remove(workerId.toString());
+
+        if (!saveAction.getAsBoolean()) {
+            project.setWorkerIds(previousWorkerIds);
+            project.setAssignments(previousAssignments);
+            project.setWorkerCategories(previousWorkerCategories);
+            unsavedChanges = hadUnsavedChanges;
+            return;
+        }
+
+        unsavedChanges = false;
+        pendingWorkerIds.remove(workerId);
+        Worker previouslySelected = workerModeComboBox.getValue();
+        List<Worker> remainingWorkers = projectWorkers();
+        workerModeComboBox.getSelectionModel().clearSelection();
+        workerModeComboBox.setItems(FXCollections.observableArrayList(remainingWorkers));
+        Worker nextSelected = previouslySelected != null && !workerId.equals(previouslySelected.getId())
+                ? remainingWorkers.stream()
+                    .filter(candidate -> candidate.getId().equals(previouslySelected.getId()))
+                    .findFirst().orElse(null)
+                : null;
+        if (nextSelected != null) workerModeComboBox.getSelectionModel().select(nextSelected);
+        else if (!remainingWorkers.isEmpty()) workerModeComboBox.getSelectionModel().selectFirst();
+        renderWorkerChoices();
+        renderTable();
     }
 
     private void handleQuickCreateWorker() {

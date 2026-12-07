@@ -22,10 +22,14 @@
     <VBox VBox.vgrow="ALWAYS" styleClass="page-card">
         <Label text="Список співробітників" styleClass="card-title" />
         <HBox fx:id="tableHeader" alignment="CENTER_LEFT" styleClass="table-header">
-            <Label text="Співробітник" styleClass="table-heading" HBox.hgrow="ALWAYS" />
-            <Label text="Проєкти" styleClass="table-heading" alignment="CENTER" minWidth="142.0" prefWidth="142.0" />
-            <Label text="Сума нарахувань" styleClass="table-heading" alignment="CENTER" minWidth="235.0" prefWidth="235.0" />
-            <Region minWidth="24.0" prefWidth="24.0" />
+            <Region minWidth="12.0" prefWidth="12.0" maxWidth="12.0" />
+            <Label text="Співробітник" styleClass="table-heading" HBox.hgrow="ALWAYS"
+                   minWidth="0.0" maxWidth="Infinity" />
+            <Label text="Проєкти" styleClass="table-heading" alignment="CENTER"
+                   minWidth="142.0" prefWidth="142.0" maxWidth="142.0" />
+            <Label text="Сума нарахувань" styleClass="table-heading" alignment="CENTER"
+                   minWidth="235.0" prefWidth="235.0" maxWidth="235.0" />
+            <Region minWidth="24.0" prefWidth="24.0" maxWidth="24.0" />
         </HBox>
         <Separator fx:id="tableDivider" styleClass="table-divider" />
         <StackPane VBox.vgrow="ALWAYS" minHeight="170.0">

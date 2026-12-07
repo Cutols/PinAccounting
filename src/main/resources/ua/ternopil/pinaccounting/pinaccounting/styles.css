@@ -470,6 +470,33 @@
     -fx-background-color: #FEE4E2;
 }
 
+.remove-worker-card {
+    -fx-padding: 24px;
+    -fx-spacing: 18px;
+}
+
+.remove-worker-message {
+    -fx-text-fill: #626B82;
+    -fx-font-size: 15px;
+    -fx-line-spacing: 3px;
+}
+
+.remove-worker-confirm-button {
+    -fx-background-color: #EF4444;
+    -fx-background-radius: 8px;
+    -fx-padding: 0 20px;
+    -fx-min-height: 44px;
+    -fx-pref-height: 44px;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 15px;
+    -fx-font-weight: 700;
+    -fx-cursor: hand;
+}
+
+.remove-worker-confirm-button:hover {
+    -fx-background-color: #DC2626;
+}
+
 .field-error {
     -fx-text-fill: #B42318;
     -fx-font-size: 13px;
@@ -1001,6 +1028,39 @@
 .popover-already-added {
     -fx-text-fill: #6D7690;
     -fx-font-size: 11px;
+}
+
+.popover-row-actions {
+    -fx-min-width: 94px;
+    -fx-pref-width: 94px;
+    -fx-max-width: 94px;
+}
+
+.popover-remove-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6px;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-min-width: 28px;
+    -fx-pref-width: 28px;
+    -fx-max-width: 28px;
+    -fx-min-height: 28px;
+    -fx-pref-height: 28px;
+    -fx-max-height: 28px;
+    -fx-padding: 6px;
+    -fx-cursor: hand;
+}
+
+.popover-remove-icon {
+    -fx-fill: #9CA3AF;
+}
+
+.popover-remove-button:hover {
+    -fx-background-color: #FEE2E2;
+}
+
+.popover-remove-button:hover .popover-remove-icon {
+    -fx-fill: #EF4444;
 }
 
 .popover-empty {
