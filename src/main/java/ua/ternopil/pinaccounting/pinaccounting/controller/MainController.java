@@ -73,6 +73,13 @@ public class MainController {
         showHome();
     }
 
+    public boolean prepareForUpdaterRestart() {
+        if (activeWorkspace == null || !activeWorkspace.hasUnsavedChanges()) return true;
+        if (!saveData()) return false;
+        activeWorkspace.markSaved();
+        return true;
+    }
+
     @FXML
     private void handleZoomOut() {
         changeZoom(-10);

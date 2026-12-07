@@ -1156,6 +1156,66 @@
     -fx-padding: 15px 16px;
 }
 
+.update-dialog-card {
+    -fx-padding: 24px;
+    -fx-spacing: 16px;
+}
+
+.update-version-badge {
+    -fx-background-color: #EFE7FF;
+    -fx-background-radius: 20px;
+    -fx-padding: 6px 11px;
+    -fx-text-fill: #6B12D9;
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+}
+
+.update-notes-section {
+    -fx-spacing: 8px;
+}
+
+.update-notes-scroll {
+    -fx-background-color: #F8F8FB;
+    -fx-background-radius: 8px;
+    -fx-border-color: #E5E7EB;
+    -fx-border-radius: 8px;
+    -fx-border-width: 1px;
+    -fx-padding: 8px;
+}
+
+.update-notes-scroll > .viewport {
+    -fx-background-color: #F8F8FB;
+}
+
+.update-notes-text {
+    -fx-padding: 3px;
+    -fx-text-fill: #626B82;
+    -fx-font-size: 14px;
+    -fx-line-spacing: 2px;
+}
+
+.update-progress-section {
+    -fx-spacing: 7px;
+}
+
+.update-progress-section .progress-bar {
+    -fx-accent: #7B16F5;
+    -fx-pref-height: 12px;
+}
+
+.update-progress-label {
+    -fx-min-width: 42px;
+    -fx-alignment: CENTER_RIGHT;
+    -fx-text-fill: #6B12D9;
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+}
+
+.update-error {
+    -fx-text-fill: #DC2626;
+    -fx-font-size: 14px;
+}
+
 .issue-total-value {
     -fx-text-fill: #6B12D9;
     -fx-font-size: 18px;

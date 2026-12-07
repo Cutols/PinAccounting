@@ -9,6 +9,7 @@ import javafx.stage.Stage;
 import ua.ternopil.pinaccounting.pinaccounting.controller.MainController;
 import ua.ternopil.pinaccounting.pinaccounting.model.PayrollData;
 import ua.ternopil.pinaccounting.pinaccounting.service.StorageService;
+import ua.ternopil.pinaccounting.pinaccounting.service.UpdateService;
 import ua.ternopil.pinaccounting.pinaccounting.ui.ZoomPane;
 
 import java.io.IOException;
@@ -32,7 +33,7 @@ public class MainApp extends Application {
         if (stylesheet != null) {
             scene.getStylesheets().add(stylesheet.toExternalForm());
         }
-        stage.setTitle("Облік зарплати");
+        stage.setTitle("PinAccounting");
         stage.setResizable(true);
         stage.setMaximized(true);
         stage.setFullScreen(false);
@@ -41,6 +42,8 @@ public class MainApp extends Application {
         stage.setMinHeight(620);
         controller.configure(stage, data, storageService);
         stage.show();
+        UpdateService updateService = new UpdateService(controller::prepareForUpdaterRestart);
+        updateService.checkForUpdatesAsync(stage);
     }
 
     public static void main(String[] args) {

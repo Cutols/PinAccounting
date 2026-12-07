@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import java.lang.String?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="ua.ternopil.pinaccounting.pinaccounting.controller.UpdateDialogController"
+      fx:id="dialogCard" prefWidth="560.0" maxWidth="560.0" spacing="16.0">
+    <styleClass>
+        <String fx:value="modal-card" />
+        <String fx:value="update-dialog-card" />
+    </styleClass>
+
+    <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="modal-heading">
+        <Label text="Доступне оновлення програми" styleClass="modal-title" wrapText="true" />
+        <Region HBox.hgrow="ALWAYS" />
+        <Label fx:id="versionBadge" text="v1.0.1" styleClass="update-version-badge" />
+        <Button fx:id="closeButton" text="×" onAction="#handleLater" styleClass="close-button" />
+    </HBox>
+
+    <Label text="Вийшла нова версія PinAccounting. Рекомендуємо оновити програму для коректної роботи."
+           wrapText="true" styleClass="unsaved-message" />
+
+    <VBox spacing="8.0" styleClass="update-notes-section">
+        <Label text="Що нового:" styleClass="form-label" />
+        <ScrollPane fitToWidth="true" prefViewportHeight="150.0" maxHeight="190.0"
+                    styleClass="update-notes-scroll">
+            <content>
+                <Label fx:id="releaseNotes" text="" wrapText="true" styleClass="update-notes-text" />
+            </content>
+        </ScrollPane>
+    </VBox>
+
+    <VBox fx:id="progressSection" spacing="7.0" styleClass="update-progress-section">
+        <HBox alignment="CENTER_LEFT" spacing="12.0">
+            <ProgressBar fx:id="progressBar" HBox.hgrow="ALWAYS" progress="0.0" />
+            <Label fx:id="progressLabel" text="0%" styleClass="update-progress-label" />
+        </HBox>
+    </VBox>
+
+    <Label fx:id="errorLabel" text="" wrapText="true" styleClass="update-error" />
+
+    <HBox alignment="CENTER_RIGHT" spacing="10.0" styleClass="modal-actions">
+        <Button fx:id="laterButton" text="Пізніше" onAction="#handleLater" styleClass="outline-button" />
+        <Button fx:id="updateButton" text="Оновити" onAction="#handleUpdate" styleClass="primary-button" />
+    </HBox>
+</VBox>
