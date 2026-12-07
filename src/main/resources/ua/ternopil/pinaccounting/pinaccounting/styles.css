@@ -18,6 +18,56 @@
     -fx-max-height: 66px;
 }
 
+.zoom-controls {
+    -fx-spacing: 5px;
+    -fx-alignment: CENTER;
+}
+
+.zoom-button,
+.zoom-indicator {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-background-radius: 6px;
+    -fx-border-color: transparent;
+    -fx-border-radius: 6px;
+    -fx-text-fill: #FFFFFF;
+    -fx-cursor: hand;
+}
+
+.zoom-button {
+    -fx-min-width: 34px;
+    -fx-pref-width: 34px;
+    -fx-max-width: 34px;
+    -fx-min-height: 34px;
+    -fx-pref-height: 34px;
+    -fx-max-height: 34px;
+    -fx-padding: 8px;
+}
+
+.zoom-indicator {
+    -fx-min-width: 48px;
+    -fx-pref-width: 48px;
+    -fx-max-width: 48px;
+    -fx-min-height: 34px;
+    -fx-pref-height: 34px;
+    -fx-max-height: 34px;
+    -fx-padding: 0 7px;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+}
+
+.zoom-button:hover,
+.zoom-indicator:hover {
+    -fx-background-color: #7B16F5;
+}
+
+.zoom-icon {
+    -fx-fill: transparent;
+    -fx-stroke: #FFFFFF;
+    -fx-stroke-width: 1.7px;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
 .brand-block {
     -fx-spacing: 12px;
     -fx-min-height: 28px;

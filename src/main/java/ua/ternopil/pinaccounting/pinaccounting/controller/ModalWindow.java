@@ -7,6 +7,7 @@ import javafx.scene.paint.Color;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import ua.ternopil.pinaccounting.pinaccounting.ui.ZoomPane;
 
 import java.net.URL;
 
@@ -22,7 +23,11 @@ final class ModalWindow {
 
         StackPane backdrop = new StackPane(content);
         backdrop.getStyleClass().add("modal-backdrop");
-        Scene scene = new Scene(backdrop, owner.getScene().getWidth(), owner.getScene().getHeight(), Color.TRANSPARENT);
+        ZoomPane zoomRoot = new ZoomPane(backdrop);
+        if (owner.getScene().getRoot() instanceof ZoomPane ownerZoom) {
+            zoomRoot.setZoomFactor(ownerZoom.getZoomFactor());
+        }
+        Scene scene = new Scene(zoomRoot, owner.getScene().getWidth(), owner.getScene().getHeight(), Color.TRANSPARENT);
         URL stylesheet = ModalWindow.class.getResource("/ua/ternopil/pinaccounting/pinaccounting/styles.css");
         if (stylesheet != null) {
             scene.getStylesheets().add(stylesheet.toExternalForm());

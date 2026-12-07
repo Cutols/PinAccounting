@@ -3,10 +3,14 @@ package ua.ternopil.pinaccounting.pinaccounting.controller;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
@@ -16,6 +20,7 @@ import ua.ternopil.pinaccounting.pinaccounting.model.WorkAssignment;
 import ua.ternopil.pinaccounting.pinaccounting.model.Worker;
 import ua.ternopil.pinaccounting.pinaccounting.service.PayrollCalculatorService;
 import ua.ternopil.pinaccounting.pinaccounting.service.StorageService;
+import ua.ternopil.pinaccounting.pinaccounting.ui.ZoomPane;
 
 import java.io.IOException;
 import java.time.YearMonth;
@@ -39,8 +44,12 @@ public class MainController {
     private Button homeNavButton;
     @FXML
     private Button employeesNavButton;
+    @FXML
+    private Button zoomIndicatorButton;
 
     private Stage stage;
+    private ZoomPane zoomPane;
+    private double zoomScale = 1.0;
     private PayrollData data;
     private StorageService storageService;
     private ProjectWorkspaceController activeWorkspace;
@@ -51,8 +60,82 @@ public class MainController {
         this.stage = stage;
         this.data = data;
         this.storageService = storageService;
+        this.zoomPane = (ZoomPane) stage.getScene().getRoot();
         stage.setOnCloseRequest(this::handleWindowCloseRequest);
+        try {
+            zoomScale = storageService.loadZoomScale();
+        } catch (IOException | RuntimeException exception) {
+            zoomScale = 1.0;
+            showError("Не вдалося завантажити налаштування масштабу", exception);
+        }
+        updateZoomDisplay();
+        installZoomShortcuts(stage.getScene());
         showHome();
+    }
+
+    @FXML
+    private void handleZoomOut() {
+        changeZoom(-10);
+    }
+
+    @FXML
+    private void handleZoomIn() {
+        changeZoom(10);
+    }
+
+    @FXML
+    private void handleZoomReset() {
+        setZoomScale(1.0, true);
+    }
+
+    private void changeZoom(int percentageDelta) {
+        int currentPercent = (int) Math.round(zoomScale * 100);
+        int nextPercent = Math.max(60, Math.min(130, currentPercent + percentageDelta));
+        setZoomScale(nextPercent / 100.0, true);
+    }
+
+    private void setZoomScale(double scale, boolean persist) {
+        int percentage = (int) Math.round(scale * 100);
+        double boundedScale = Math.max(0.60, Math.min(1.30, percentage / 100.0));
+        if (Math.abs(zoomScale - boundedScale) < 0.0001) return;
+        zoomScale = boundedScale;
+        updateZoomDisplay();
+        if (persist) {
+            try {
+                storageService.saveZoomScale(zoomScale);
+            } catch (IOException exception) {
+                showError("Не вдалося зберегти масштаб інтерфейсу", exception);
+            }
+        }
+    }
+
+    private void updateZoomDisplay() {
+        if (zoomPane != null) zoomPane.setZoomFactor(zoomScale);
+        if (zoomIndicatorButton != null) {
+            zoomIndicatorButton.setText((int) Math.round(zoomScale * 100) + "%");
+        }
+    }
+
+    private void installZoomShortcuts(Scene scene) {
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (!event.isControlDown()) return;
+            KeyCode code = event.getCode();
+            if (code == KeyCode.PLUS || code == KeyCode.EQUALS || code == KeyCode.ADD) {
+                changeZoom(10);
+            } else if (code == KeyCode.MINUS || code == KeyCode.SUBTRACT) {
+                changeZoom(-10);
+            } else if (code == KeyCode.DIGIT0 || code == KeyCode.NUMPAD0) {
+                setZoomScale(1.0, true);
+            } else {
+                return;
+            }
+            event.consume();
+        });
+        scene.addEventFilter(ScrollEvent.SCROLL, event -> {
+            if (!event.isControlDown() || event.getDeltaY() == 0) return;
+            changeZoom(event.getDeltaY() > 0 ? 10 : -10);
+            event.consume();
+        });
     }
 
     @FXML

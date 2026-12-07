@@ -13,6 +13,7 @@ module ua.ternopil.pinaccounting.pinaccounting {
     opens ua.ternopil.pinaccounting.pinaccounting to javafx.fxml;
     opens ua.ternopil.pinaccounting.pinaccounting.controller to javafx.fxml;
     opens ua.ternopil.pinaccounting.pinaccounting.model to com.google.gson;
+    opens ua.ternopil.pinaccounting.pinaccounting.service to com.google.gson;
     exports ua.ternopil.pinaccounting.pinaccounting;
     exports ua.ternopil.pinaccounting.pinaccounting.model;
     exports ua.ternopil.pinaccounting.pinaccounting.service;

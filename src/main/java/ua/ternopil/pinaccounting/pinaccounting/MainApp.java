@@ -4,10 +4,12 @@ import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 import ua.ternopil.pinaccounting.pinaccounting.controller.MainController;
 import ua.ternopil.pinaccounting.pinaccounting.model.PayrollData;
 import ua.ternopil.pinaccounting.pinaccounting.service.StorageService;
+import ua.ternopil.pinaccounting.pinaccounting.ui.ZoomPane;
 
 import java.io.IOException;
 
@@ -24,7 +26,8 @@ public class MainApp extends Application {
         Parent root = loader.load();
         MainController controller = loader.getController();
 
-        Scene scene = new Scene(root, WINDOW_WIDTH, WINDOW_HEIGHT);
+        ZoomPane zoomPane = new ZoomPane((Region) root);
+        Scene scene = new Scene(zoomPane, WINDOW_WIDTH, WINDOW_HEIGHT);
         var stylesheet = MainApp.class.getResource("styles.css");
         if (stylesheet != null) {
             scene.getStylesheets().add(stylesheet.toExternalForm());
