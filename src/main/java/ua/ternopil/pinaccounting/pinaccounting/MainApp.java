@@ -4,6 +4,7 @@ import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.image.Image;
 import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 import ua.ternopil.pinaccounting.pinaccounting.controller.MainController;
@@ -34,6 +35,10 @@ public class MainApp extends Application {
             scene.getStylesheets().add(stylesheet.toExternalForm());
         }
         stage.setTitle("PinAccounting");
+        var appIcon = MainApp.class.getResource("/icon.png");
+        if (appIcon != null) {
+            stage.getIcons().add(new Image(appIcon.toExternalForm()));
+        }
         stage.setResizable(true);
         stage.setMaximized(true);
         stage.setFullScreen(false);

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import java.lang.String?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="ua.ternopil.pinaccounting.pinaccounting.controller.ProjectDeleteDialogController"
+      fx:id="dialogCard" prefWidth="600.0" maxWidth="600.0" alignment="TOP_LEFT" spacing="14.0">
+    <styleClass>
+        <String fx:value="modal-card" />
+        <String fx:value="project-delete-card" />
+    </styleClass>
+
+    <HBox alignment="CENTER_LEFT" styleClass="modal-heading">
+        <Label text="Видалити проєкт?" styleClass="modal-title" />
+        <Region HBox.hgrow="ALWAYS" />
+        <Button text="×" onAction="#handleCancel" styleClass="close-button" />
+    </HBox>
+
+    <Label fx:id="messageLabel" wrapText="true" styleClass="project-delete-message" />
+
+    <HBox alignment="CENTER_RIGHT" spacing="9.0" styleClass="modal-actions">
+        <Button text="Скасувати" onAction="#handleCancel" cancelButton="true"
+                styleClass="outline-button" />
+        <Button text="Видалити" onAction="#handleDelete" defaultButton="true"
+                styleClass="danger-solid-button" />
+    </HBox>
+</VBox>

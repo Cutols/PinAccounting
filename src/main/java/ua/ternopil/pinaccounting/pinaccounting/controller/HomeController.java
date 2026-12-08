@@ -1,14 +1,20 @@
 package ua.ternopil.pinaccounting.pinaccounting.controller;
 
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.SVGPath;
 import ua.ternopil.pinaccounting.pinaccounting.model.PayrollData;
 import ua.ternopil.pinaccounting.pinaccounting.model.Project;
 import ua.ternopil.pinaccounting.pinaccounting.service.PayrollCalculatorService;
@@ -40,6 +46,8 @@ public class HomeController {
     private PayrollCalculatorService calculator;
     private Runnable createProjectAction;
     private Consumer<Project> openProjectAction;
+    private Consumer<Project> duplicateProjectAction;
+    private Consumer<Project> deleteProjectAction;
 
     @FXML
     private void initialize() {
@@ -47,11 +55,14 @@ public class HomeController {
     }
 
     public void configure(PayrollData data, PayrollCalculatorService calculator,
-                          Runnable createProjectAction, Consumer<Project> openProjectAction) {
+                          Runnable createProjectAction, Consumer<Project> openProjectAction,
+                          Consumer<Project> duplicateProjectAction, Consumer<Project> deleteProjectAction) {
         this.data = data;
         this.calculator = calculator;
         this.createProjectAction = createProjectAction;
         this.openProjectAction = openProjectAction;
+        this.duplicateProjectAction = duplicateProjectAction;
+        this.deleteProjectAction = deleteProjectAction;
         renderProjects();
     }
 
@@ -82,7 +93,15 @@ public class HomeController {
         HBox row = new HBox(22);
         row.getStyleClass().add("data-row");
         row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        row.setOnMouseClicked(event -> openProjectAction.accept(project));
+        row.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY) {
+                openProjectAction.accept(project);
+            }
+        });
+        row.setOnContextMenuRequested(event -> {
+            createProjectContextMenu(project).show(row, event.getScreenX(), event.getScreenY());
+            event.consume();
+        });
 
         Region accent = new Region();
         accent.getStyleClass().add("row-accent");
@@ -127,6 +146,50 @@ public class HomeController {
         arrow.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
         row.getChildren().addAll(accent, nameBlock, workerCount, total, arrow);
         return row;
+    }
+
+    private ContextMenu createProjectContextMenu(Project project) {
+        ContextMenu menu = new ContextMenu();
+        menu.getStyleClass().add("project-context-menu");
+
+        MenuItem duplicateItem = contextMenuItem(
+                "Дублювати проєкт",
+                "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
+                false);
+        duplicateItem.setOnAction(event -> duplicateProjectAction.accept(project));
+
+        MenuItem deleteItem = contextMenuItem(
+                "Видалити проєкт",
+                "M16 9v10H8V9h8m-1.5-6h-5l-1 1H5v2h14V4h-3.5l-1-1zM18 7H6v12c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7z",
+                true);
+        deleteItem.setOnAction(event -> deleteProjectAction.accept(project));
+        menu.getItems().setAll(duplicateItem, deleteItem);
+        return menu;
+    }
+
+    private MenuItem contextMenuItem(String text, String path, boolean destructive) {
+        SVGPath icon = new SVGPath();
+        icon.setContent(path);
+        icon.getStyleClass().add("project-menu-icon");
+        icon.setStyle("-fx-fill: " + (destructive ? "#EF4444" : "#374151") + ";");
+        icon.setScaleX(0.68);
+        icon.setScaleY(0.68);
+
+        StackPane iconBox = new StackPane(icon);
+        iconBox.setMinSize(16, 16);
+        iconBox.setPrefSize(16, 16);
+        iconBox.setMaxSize(16, 16);
+
+        Label label = new Label(text);
+        label.getStyleClass().add("project-context-menu-label");
+        if (destructive) label.getStyleClass().add("project-context-menu-danger-label");
+        HBox graphic = new HBox(9, iconBox, label);
+        graphic.setAlignment(Pos.CENTER_LEFT);
+
+        MenuItem item = new MenuItem();
+        item.setGraphic(graphic);
+        if (destructive) item.getStyleClass().add("delete-project-menu-item");
+        return item;
     }
 
     private String safeColor(String color, String fallback) {

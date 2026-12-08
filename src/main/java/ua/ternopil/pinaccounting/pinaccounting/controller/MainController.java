@@ -15,6 +15,7 @@ import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 import ua.ternopil.pinaccounting.pinaccounting.model.PayrollData;
+import ua.ternopil.pinaccounting.pinaccounting.model.Operation;
 import ua.ternopil.pinaccounting.pinaccounting.model.Project;
 import ua.ternopil.pinaccounting.pinaccounting.model.WorkAssignment;
 import ua.ternopil.pinaccounting.pinaccounting.model.Worker;
@@ -26,9 +27,12 @@ import java.io.IOException;
 import java.time.YearMonth;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -161,7 +165,8 @@ public class MainController {
         try {
             FXMLLoader loader = loadScreen("home-view.fxml");
             HomeController controller = loader.getController();
-            controller.configure(data, calculator, this::createProject, this::openProject);
+            controller.configure(data, calculator, this::createProject, this::openProject,
+                    this::duplicateProject, this::deleteProject);
             contentHost.getChildren().setAll((Parent) loader.getRoot());
             if (zoomPane != null) zoomPane.refreshRenderingHints();
             setActiveNavigation(homeNavButton);
@@ -305,6 +310,96 @@ public class MainController {
             if (!saved && activeWorkspace != null) activeWorkspace.markUnsavedChanges();
         } catch (IOException exception) {
             showError("Не вдалося створити проєкт", exception);
+        }
+    }
+
+    private void duplicateProject(Project source) {
+        Project copy = deepCopyProject(source);
+        data.getProjects().add(copy);
+        if (!saveData()) data.getProjects().remove(copy);
+        showHome();
+    }
+
+    private Project deepCopyProject(Project source) {
+        Project copy = new Project(uniqueCopyName(source.getName()), currentMonthYear());
+        copy.setId(UUID.randomUUID());
+        copy.setAccentColor(source.getAccentColor());
+        copy.setWorkerIds(source.getWorkerIds() == null
+                ? new ArrayList<>() : new ArrayList<>(source.getWorkerIds()));
+        copy.setCategories(source.getCategories() == null
+                ? new ArrayList<>() : new ArrayList<>(source.getCategories()));
+
+        Map<String, String> workerCategories = new LinkedHashMap<>();
+        if (source.getWorkerCategories() != null) workerCategories.putAll(source.getWorkerCategories());
+        copy.setWorkerCategories(workerCategories);
+
+        Map<UUID, UUID> operationIds = new HashMap<>();
+        List<Operation> operations = new ArrayList<>();
+        if (source.getOperations() != null) {
+            for (Operation operation : source.getOperations()) {
+                if (operation == null) continue;
+                UUID newOperationId = UUID.randomUUID();
+                operationIds.put(operation.getId(), newOperationId);
+                operations.add(new Operation(newOperationId, operation.getName(), operation.getCategoryName(),
+                        operation.getTimeSeconds(), operation.getRatePerSecond()));
+            }
+        }
+        copy.setOperations(operations);
+
+        if (source.getAssignments() != null) {
+            source.getAssignments().values().stream()
+                    .filter(Objects::nonNull)
+                    .forEach(assignment -> {
+                        UUID newOperationId = operationIds.get(assignment.getOperationId());
+                        if (newOperationId != null) {
+                            copy.putAssignment(new WorkAssignment(newOperationId, assignment.getWorkerId(),
+                                    assignment.getQuantity()));
+                        }
+                    });
+        }
+        return copy;
+    }
+
+    private String uniqueCopyName(String sourceName) {
+        String baseName = sourceName == null ? "" : sourceName;
+        String candidate = baseName + " (копія)";
+        if (isProjectNameTaken(candidate)) return firstAvailableCopyName(baseName);
+        return candidate;
+    }
+
+    private String firstAvailableCopyName(String baseName) {
+        for (int number = 2; ; number++) {
+            String candidate = baseName + " (копія " + number + ")";
+            if (!isProjectNameTaken(candidate)) return candidate;
+        }
+    }
+
+    private boolean isProjectNameTaken(String name) {
+        return data.getProjects().stream().filter(Objects::nonNull)
+                .anyMatch(project -> Objects.equals(project.getName(), name));
+    }
+
+    private void deleteProject(Project project) {
+        if (!confirmProjectDeletion(project)) return;
+        int index = data.getProjects().indexOf(project);
+        if (index < 0) return;
+        data.getProjects().remove(index);
+        if (!saveData()) data.getProjects().add(index, project);
+        showHome();
+    }
+
+    private boolean confirmProjectDeletion(Project project) {
+        try {
+            FXMLLoader loader = new FXMLLoader(MainController.class.getResource(
+                    FXML_BASE + "project-delete-dialog.fxml"));
+            Parent dialog = loader.load();
+            ProjectDeleteDialogController controller = loader.getController();
+            controller.configure(project.getName());
+            ModalWindow.showAndWait(stage, dialog);
+            return controller.isConfirmed();
+        } catch (IOException exception) {
+            showError("Не вдалося відкрити підтвердження видалення проєкту", exception);
+            return false;
         }
     }
 

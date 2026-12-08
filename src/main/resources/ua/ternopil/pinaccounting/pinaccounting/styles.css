@@ -1290,3 +1290,79 @@
     -fx-effect: dropshadow(gaussian, rgba(19, 25, 42, 0.16), 12, 0.16, 0, 3);
 }
 
+.project-context-menu {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 8px;
+    -fx-border-color: #E5E7EB;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-padding: 5px;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.16), 14, 0.16, 0, 4);
+}
+
+.project-context-menu .menu-item {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6px;
+    -fx-padding: 8px 12px;
+    -fx-cursor: hand;
+}
+
+.project-context-menu .menu-item:focused {
+    -fx-background-color: #F3F4F6;
+}
+
+.project-context-menu-label {
+    -fx-text-fill: #374151;
+    -fx-font-size: 14px;
+}
+
+.project-context-menu-danger-label {
+    -fx-text-fill: #EF4444;
+}
+
+.project-context-menu .delete-project-menu-item:focused {
+    -fx-background-color: #FEE2E2;
+}
+
+.project-context-menu .delete-project-menu-item:focused .project-menu-icon {
+    -fx-fill: #DC2626;
+}
+
+.project-context-menu .project-menu-icon {
+    -fx-fill: #374151;
+}
+
+.project-delete-card {
+    -fx-padding: 24px;
+    -fx-spacing: 16px;
+}
+
+.project-delete-message {
+    -fx-text-fill: #626B82;
+    -fx-font-size: 15px;
+    -fx-wrap-text: true;
+    -fx-line-spacing: 3px;
+}
+
+.project-delete-card .outline-button {
+    -fx-border-color: #E5E7EB;
+}
+
+.danger-solid-button {
+    -fx-background-color: #EF4444;
+    -fx-background-radius: 8px;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8px;
+    -fx-padding: 0 20px;
+    -fx-min-height: 44px;
+    -fx-pref-height: 44px;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 15px;
+    -fx-font-weight: 700;
+    -fx-cursor: hand;
+}
+
+.danger-solid-button:hover {
+    -fx-background-color: #DC2626;
+}
+
