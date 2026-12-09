@@ -266,25 +266,30 @@ public class ProjectWorkspaceController {
             Parent dialog = loader.load();
             IssueOperationDialogController controller = loader.getController();
             controller.configure(project, worker, calculator,
-                    (operation, quantity) -> saveIssuedOperation(worker, operation, quantity));
+                    (operations, quantity) -> saveIssuedOperations(worker, operations, quantity));
             ModalWindow.showAndWait(owner, dialog);
         } catch (IOException exception) {
             showError("Не вдалося відкрити форму видачі операції", exception);
         }
     }
 
-    private boolean saveIssuedOperation(Worker worker, Operation operation, long quantity) {
-        WorkAssignment previousAssignment = project.getAssignment(operation.getId(), worker.getId());
+    private boolean saveIssuedOperations(Worker worker, List<Operation> operations, long quantity) {
+        Map<UUID, WorkAssignment> previousAssignments = new LinkedHashMap<>();
         boolean hadUnsavedChanges = unsavedChanges;
-        project.putAssignment(new WorkAssignment(operation.getId(), worker.getId(), quantity));
+        for (Operation operation : operations) {
+            previousAssignments.put(operation.getId(), project.getAssignment(operation.getId(), worker.getId()));
+            project.putAssignment(new WorkAssignment(operation.getId(), worker.getId(), quantity));
+        }
         if (saveAction.getAsBoolean()) {
             unsavedChanges = false;
             renderTable();
             return true;
         }
-        String key = Project.assignmentKey(operation.getId(), worker.getId());
-        if (previousAssignment == null) project.getAssignments().remove(key);
-        else project.putAssignment(previousAssignment);
+        previousAssignments.forEach((operationId, previousAssignment) -> {
+            String key = Project.assignmentKey(operationId, worker.getId());
+            if (previousAssignment == null) project.getAssignments().remove(key);
+            else project.putAssignment(previousAssignment);
+        });
         unsavedChanges = hadUnsavedChanges;
         return false;
     }

@@ -1154,7 +1154,7 @@
 
 .issue-operation-dialog {
     -fx-padding: 24px;
-    -fx-spacing: 16px;
+    -fx-spacing: 13px;
 }
 
 .issue-worker-name {
@@ -1165,7 +1165,98 @@
 .issue-operation-preview {
     -fx-background-color: #EFE7FF;
     -fx-background-radius: 9px;
-    -fx-padding: 15px 16px;
+    -fx-padding: 13px 16px;
+    -fx-spacing: 8px;
+}
+
+.issue-operation-list-heading {
+    -fx-spacing: 10px;
+}
+
+.select-all-link {
+    -fx-background-color: transparent;
+    -fx-padding: 3px 0 3px 8px;
+    -fx-text-fill: #7B16F5;
+    -fx-font-size: 14px;
+    -fx-font-weight: 600;
+    -fx-cursor: hand;
+}
+
+.select-all-link:hover {
+    -fx-text-fill: #680ED6;
+}
+
+.operation-selection-scroll {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 8px;
+    -fx-border-color: #E5E7EB;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-padding: 0;
+}
+
+.operation-selection-scroll > .viewport,
+.operation-selection-scroll > .corner {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 8px;
+}
+
+.operation-selection-scroll > .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-padding: 2px;
+}
+
+.issue-operation-list {
+    -fx-background-color: #FFFFFF;
+    -fx-padding: 4px;
+    -fx-spacing: 2px;
+}
+
+.issue-operation-row {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6px;
+    -fx-padding: 7px 9px;
+    -fx-spacing: 10px;
+    -fx-min-height: 38px;
+    -fx-cursor: hand;
+}
+
+.issue-operation-row:hover,
+.issue-operation-row-selected {
+    -fx-background-color: #F8F5FF;
+}
+
+.issue-operation-checkbox {
+    -fx-text-fill: #171B2A;
+    -fx-font-size: 14px;
+    -fx-cursor: hand;
+}
+
+.issue-operation-checkbox .box {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #C9CEDA;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+}
+
+.issue-operation-checkbox:selected .box {
+    -fx-background-color: #7B16F5;
+    -fx-border-color: #7B16F5;
+}
+
+.issue-operation-checkbox:selected .mark {
+    -fx-background-color: #FFFFFF;
+}
+
+.issue-operation-price {
+    -fx-text-fill: #6B7280;
+    -fx-font-size: 13px;
+}
+
+.issue-operation-list-empty {
+    -fx-padding: 12px;
+    -fx-text-fill: #6B7280;
+    -fx-font-size: 14px;
 }
 
 .update-dialog-card {

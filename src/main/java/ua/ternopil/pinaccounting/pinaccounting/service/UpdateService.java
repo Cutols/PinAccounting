@@ -24,7 +24,7 @@ import java.util.function.BooleanSupplier;
 
 /** Checks public GitHub Releases without interfering with offline use. */
 public class UpdateService {
-    public static final String CURRENT_VERSION = "1.0.1";
+    public static final String CURRENT_VERSION = "1.0.2";
 
     private static final String GITHUB_OWNER = "Cutols";
     private static final String GITHUB_REPO = "PinAccounting";

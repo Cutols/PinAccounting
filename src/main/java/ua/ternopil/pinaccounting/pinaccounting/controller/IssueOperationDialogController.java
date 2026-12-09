@@ -1,12 +1,19 @@
 package ua.ternopil.pinaccounting.pinaccounting.controller;
 
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
-import javafx.util.StringConverter;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 import ua.ternopil.pinaccounting.pinaccounting.model.Operation;
 import ua.ternopil.pinaccounting.pinaccounting.model.Project;
 import ua.ternopil.pinaccounting.pinaccounting.model.Worker;
@@ -14,28 +21,37 @@ import ua.ternopil.pinaccounting.pinaccounting.service.PayrollCalculatorService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiPredicate;
 
 public class IssueOperationDialogController {
+    @FXML private VBox dialogCard;
     @FXML private Label workerNameLabel;
     @FXML private ComboBox<String> categoryComboBox;
-    @FXML private ComboBox<Operation> operationComboBox;
+    @FXML private Button selectAllButton;
+    @FXML private VBox operationList;
+    @FXML private ScrollPane operationScrollPane;
     @FXML private TextField quantityField;
+    @FXML private Label selectedOperationCountPreview;
     @FXML private Label unitPricePreview;
     @FXML private Label totalPayPreview;
     @FXML private Label errorLabel;
+    @FXML private Button submitButton;
 
+    private final Set<String> selectedOperationIds = new LinkedHashSet<>();
     private Project project;
     private Worker worker;
     private PayrollCalculatorService calculator;
-    private BiPredicate<Operation, Long> assignmentHandler;
+    private BiPredicate<List<Operation>, Long> assignmentHandler;
+    private List<Operation> visibleOperations = List.of();
     private boolean confirmed;
 
     @FXML
     private void initialize() {
+        dialogCard.setMaxHeight(Region.USE_PREF_SIZE);
         quantityField.setTextFormatter(new TextFormatter<String>(change ->
                 change.getControlNewText().matches("\\d*") ? change : null));
         quantityField.textProperty().addListener((observable, previous, current) -> {
@@ -43,30 +59,13 @@ public class IssueOperationDialogController {
             updatePreview();
         });
         categoryComboBox.valueProperty().addListener((observable, previous, current) -> refreshOperations());
-        operationComboBox.setConverter(new StringConverter<>() {
-            @Override
-            public String toString(Operation operation) {
-                return operation == null ? "" : operationLabel(operation);
-            }
-
-            @Override
-            public Operation fromString(String value) {
-                return operationComboBox.getItems().stream()
-                        .filter(operation -> operationLabel(operation).equals(value))
-                        .findFirst().orElse(null);
-            }
-        });
-        operationComboBox.setCellFactory(list -> operationCell());
-        operationComboBox.setButtonCell(operationCell());
-        operationComboBox.valueProperty().addListener((observable, previous, current) -> {
-            populateCurrentQuantity(current);
-            updatePreview();
-            clearError();
-        });
+        operationScrollPane.setFitToWidth(true);
+        operationList.setFillWidth(true);
+        updatePreview();
     }
 
     public void configure(Project project, Worker worker, PayrollCalculatorService calculator,
-                          BiPredicate<Operation, Long> assignmentHandler) {
+                          BiPredicate<List<Operation>, Long> assignmentHandler) {
         this.project = project;
         this.worker = worker;
         this.calculator = calculator;
@@ -74,10 +73,14 @@ public class IssueOperationDialogController {
         workerNameLabel.setText(worker.getFullName());
 
         Set<String> categories = new LinkedHashSet<>();
-        project.getCategories().stream().filter(value -> value != null && !value.isBlank())
-                .map(String::trim).forEach(categories::add);
-        project.getOperations().stream().filter(operation -> operation != null)
-                .map(this::normalizedCategory).forEach(categories::add);
+        if (project.getCategories() != null) {
+            project.getCategories().stream().filter(value -> value != null && !value.isBlank())
+                    .map(String::trim).forEach(categories::add);
+        }
+        if (project.getOperations() != null) {
+            project.getOperations().stream().filter(operation -> operation != null)
+                    .map(this::normalizedCategory).forEach(categories::add);
+        }
         categoryComboBox.getItems().setAll(categories);
         if (!categoryComboBox.getItems().isEmpty()) {
             categoryComboBox.getSelectionModel().selectFirst();
@@ -85,65 +88,149 @@ public class IssueOperationDialogController {
         refreshOperations();
     }
 
-    private ListCell<Operation> operationCell() {
-        return new ListCell<>() {
-            @Override
-            protected void updateItem(Operation operation, boolean empty) {
-                super.updateItem(operation, empty);
-                setText(empty || operation == null ? null : operationLabel(operation));
-            }
-        };
-    }
-
     private void refreshOperations() {
-        if (project == null || operationComboBox == null) return;
+        if (project == null || operationList == null) return;
         String category = categoryComboBox.getValue();
-        List<Operation> operations = project.getOperations().stream()
-                .filter(operation -> operation != null && category != null
-                        && category.equals(normalizedCategory(operation)))
+        visibleOperations = project.getOperations() == null || category == null
+                ? List.of()
+                : project.getOperations().stream()
+                .filter(operation -> operation != null && category.equals(normalizedCategory(operation)))
                 .toList();
-        operationComboBox.getItems().setAll(operations);
-        if (operations.isEmpty()) {
-            quantityField.clear();
-        } else {
-            operationComboBox.getSelectionModel().selectFirst();
+
+        operationList.getChildren().clear();
+        for (Operation operation : visibleOperations) {
+            operationList.getChildren().add(createOperationRow(operation));
         }
+        if (visibleOperations.isEmpty()) {
+            Label emptyLabel = new Label("У цій категорії немає операцій");
+            emptyLabel.getStyleClass().add("issue-operation-list-empty");
+            operationList.getChildren().add(emptyLabel);
+        }
+        updateSelectAllButton();
         updatePreview();
     }
 
-    private void populateCurrentQuantity(Operation operation) {
-        if (operation == null || project == null || worker == null) {
-            quantityField.clear();
-            return;
+    private HBox createOperationRow(Operation operation) {
+        String operationId = operation.getId().toString();
+        CheckBox checkBox = new CheckBox(operation.getName());
+        checkBox.getStyleClass().add("issue-operation-checkbox");
+        checkBox.setSelected(selectedOperationIds.contains(operationId));
+        checkBox.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(checkBox, Priority.ALWAYS);
+
+        Label price = new Label(UiFormatters.decimal(calculator.calculateUnitPrice(operation)) + " ₴/шт.");
+        price.getStyleClass().add("issue-operation-price");
+
+        HBox row = new HBox(12, checkBox, price);
+        row.getStyleClass().add("issue-operation-row");
+        row.setAlignment(Pos.CENTER_LEFT);
+        updateRowSelectionStyle(row, checkBox.isSelected());
+
+        checkBox.selectedProperty().addListener((observable, previous, selected) -> {
+            if (selected) selectedOperationIds.add(operationId);
+            else selectedOperationIds.remove(operationId);
+            updateRowSelectionStyle(row, selected);
+            updateSelectAllButton();
+            updatePreview();
+            clearError();
+        });
+        row.setOnMouseClicked(event -> {
+            if (!(event.getTarget() instanceof Node target) || !isInside(target, checkBox)) {
+                checkBox.setSelected(!checkBox.isSelected());
+            }
+        });
+        return row;
+    }
+
+    private boolean isInside(Node node, Node ancestor) {
+        Node current = node;
+        while (current != null) {
+            if (current == ancestor) return true;
+            current = current.getParent();
         }
-        var assignment = project.getAssignment(operation.getId(), worker.getId());
-        quantityField.setText(assignment == null || assignment.getQuantity() <= 0
-                ? "" : Long.toString(assignment.getQuantity()));
+        return false;
+    }
+
+    private void updateRowSelectionStyle(HBox row, boolean selected) {
+        if (selected) {
+            if (!row.getStyleClass().contains("issue-operation-row-selected")) {
+                row.getStyleClass().add("issue-operation-row-selected");
+            }
+        } else {
+            row.getStyleClass().remove("issue-operation-row-selected");
+        }
+    }
+
+    @FXML
+    private void handleSelectAll() {
+        if (visibleOperations.isEmpty()) return;
+        boolean allSelected = visibleOperations.stream()
+                .allMatch(operation -> selectedOperationIds.contains(operation.getId().toString()));
+        for (Operation operation : visibleOperations) {
+            String operationId = operation.getId().toString();
+            if (allSelected) selectedOperationIds.remove(operationId);
+            else selectedOperationIds.add(operationId);
+        }
+        refreshOperations();
+    }
+
+    private void updateSelectAllButton() {
+        if (selectAllButton == null) return;
+        boolean allSelected = !visibleOperations.isEmpty() && visibleOperations.stream()
+                .allMatch(operation -> selectedOperationIds.contains(operation.getId().toString()));
+        selectAllButton.setText(allSelected ? "Зняти всі" : "Обрати всі");
+        selectAllButton.setDisable(visibleOperations.isEmpty());
+    }
+
+    private List<Operation> selectedOperations() {
+        if (project == null || project.getOperations() == null) return List.of();
+        return project.getOperations().stream()
+                .filter(operation -> operation != null && selectedOperationIds.contains(operation.getId().toString()))
+                .toList();
     }
 
     private void updatePreview() {
-        if (calculator == null || operationComboBox == null) return;
-        Operation operation = operationComboBox.getValue();
-        if (operation == null) {
+        if (selectedOperationCountPreview == null || unitPricePreview == null || totalPayPreview == null) return;
+        List<Operation> selected = selectedOperations();
+        selectedOperationCountPreview.setText(selected.size() + " шт.");
+        if (selected.isEmpty() || calculator == null) {
             unitPricePreview.setText("— ₴/шт.");
             totalPayPreview.setText("— ₴");
+            updateSubmitButton(selected.size());
             return;
         }
-        BigDecimal unitPrice = calculator.calculateUnitPrice(operation);
-        unitPricePreview.setText(UiFormatters.decimal(unitPrice) + " ₴/шт.");
-        try {
-            String value = quantityField.getText().trim();
-            long quantity = value.isEmpty() ? 0 : Long.parseLong(value);
-            BigDecimal total = unitPrice.multiply(BigDecimal.valueOf(quantity))
+
+        BigDecimal totalUnitPrice = selected.stream()
+                .map(calculator::calculateUnitPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+        unitPricePreview.setText(UiFormatters.decimal(totalUnitPrice) + " ₴/шт.");
+        Long quantity = parsedQuantity();
+        if (quantity == null) {
+            totalPayPreview.setText("— ₴");
+        } else {
+            BigDecimal total = totalUnitPrice.multiply(BigDecimal.valueOf(quantity))
                     .setScale(2, RoundingMode.HALF_UP);
             totalPayPreview.setText(UiFormatters.money(total));
-        } catch (NumberFormatException exception) {
-            totalPayPreview.setText("— ₴");
         }
+        updateSubmitButton(selected.size());
     }
 
-    private String operationLabel(Operation operation) {
-        return operation.getName() + " — " + UiFormatters.decimal(calculator.calculateUnitPrice(operation)) + " ₴/шт.";
+    private void updateSubmitButton(int selectedCount) {
+        if (submitButton == null) return;
+        submitButton.setText(selectedCount > 1
+                ? "Видати операції (" + selectedCount + ")" : "Видати операцію");
+        submitButton.setDisable(selectedCount == 0 || parsedQuantity() == null);
+    }
+
+    private Long parsedQuantity() {
+        if (quantityField == null || quantityField.getText() == null || quantityField.getText().isBlank()) return null;
+        try {
+            long value = Long.parseLong(quantityField.getText().trim());
+            return value > 0 ? value : null;
+        } catch (NumberFormatException exception) {
+            return null;
+        }
     }
 
     private String normalizedCategory(Operation operation) {
@@ -153,22 +240,18 @@ public class IssueOperationDialogController {
 
     @FXML
     private void handleSubmit() {
-        Operation operation = operationComboBox.getValue();
-        if (operation == null) {
-            showError("Оберіть операцію.");
-            operationComboBox.requestFocus();
+        List<Operation> selected = new ArrayList<>(selectedOperations());
+        if (selected.isEmpty()) {
+            showError("Оберіть хоча б одну операцію.");
             return;
         }
-        long quantity;
-        try {
-            quantity = Long.parseLong(quantityField.getText().trim());
-            if (quantity <= 0) throw new NumberFormatException();
-        } catch (RuntimeException exception) {
+        Long quantity = parsedQuantity();
+        if (quantity == null) {
             showError("Вкажіть цілу кількість більшу за нуль.");
             quantityField.requestFocus();
             return;
         }
-        if (assignmentHandler.test(operation, quantity)) {
+        if (assignmentHandler.test(selected, quantity)) {
             confirmed = true;
             close();
         } else {
@@ -196,5 +279,9 @@ public class IssueOperationDialogController {
 
     private void close() {
         workerNameLabel.getScene().getWindow().hide();
+    }
+
+    public boolean isConfirmed() {
+        return confirmed;
     }
 }
