@@ -7,6 +7,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
@@ -112,18 +113,40 @@ public class IssueOperationDialogController {
 
     private HBox createOperationRow(Operation operation) {
         String operationId = operation.getId().toString();
-        CheckBox checkBox = new CheckBox(operation.getName());
+        CheckBox checkBox = new CheckBox();
         checkBox.getStyleClass().add("issue-operation-checkbox");
+        checkBox.setAccessibleText(operation.getName());
         checkBox.setSelected(selectedOperationIds.contains(operationId));
-        checkBox.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(checkBox, Priority.ALWAYS);
+
+        Label operationName = new Label(operation.getName());
+        operationName.getStyleClass().add("issue-operation-name");
+        operationName.setWrapText(true);
+        operationName.setTextOverrun(OverrunStyle.CLIP);
+        operationName.setMinWidth(0);
+        operationName.setMinHeight(Region.USE_PREF_SIZE);
+        operationName.setPrefHeight(Region.USE_COMPUTED_SIZE);
+        operationName.setMaxHeight(Region.USE_COMPUTED_SIZE);
+        operationName.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(operationName, Priority.ALWAYS);
+
+        Label status = createOperationStatus(operation);
 
         Label price = new Label(UiFormatters.decimal(calculator.calculateUnitPrice(operation)) + " ₴/шт.");
         price.getStyleClass().add("issue-operation-price");
+        price.setWrapText(true);
+        price.setTextOverrun(OverrunStyle.CLIP);
+        price.setMinHeight(Region.USE_PREF_SIZE);
+        price.setPrefHeight(Region.USE_COMPUTED_SIZE);
+        price.setMaxHeight(Region.USE_COMPUTED_SIZE);
 
-        HBox row = new HBox(12, checkBox, price);
+        HBox row = new HBox(9, checkBox, operationName);
+        if (status != null) row.getChildren().add(status);
+        row.getChildren().add(price);
         row.getStyleClass().add("issue-operation-row");
         row.setAlignment(Pos.CENTER_LEFT);
+        row.setMinHeight(38);
+        row.setPrefHeight(Region.USE_COMPUTED_SIZE);
+        row.setMaxHeight(Region.USE_COMPUTED_SIZE);
         updateRowSelectionStyle(row, checkBox.isSelected());
 
         checkBox.selectedProperty().addListener((observable, previous, selected) -> {
@@ -140,6 +163,28 @@ public class IssueOperationDialogController {
             }
         });
         return row;
+    }
+
+    private Label createOperationStatus(Operation operation) {
+        boolean existsInProject = project != null && project.getOperations() != null
+                && project.getOperations().stream().filter(candidate -> candidate != null)
+                .anyMatch(candidate -> operation.getId().equals(candidate.getId()));
+        if (!existsInProject) return null;
+
+        var assignment = project.getAssignment(operation.getId(), worker.getId());
+        long existingQuantity = assignment == null ? 0 : assignment.getQuantity();
+        Label status = new Label(existingQuantity > 0
+                ? "Вже видано: " + existingQuantity + " шт."
+                : "У проєкті (0 шт.)");
+        status.setWrapText(true);
+        status.setTextOverrun(OverrunStyle.CLIP);
+        status.setMinHeight(Region.USE_PREF_SIZE);
+        status.setPrefHeight(Region.USE_COMPUTED_SIZE);
+        status.setMaxHeight(Region.USE_COMPUTED_SIZE);
+        status.getStyleClass().add("issue-operation-status");
+        status.getStyleClass().add(existingQuantity > 0
+                ? "issue-operation-status-issued" : "issue-operation-status-project");
+        return status;
     }
 
     private boolean isInside(Node node, Node ancestor) {

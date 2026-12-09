@@ -9,6 +9,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -26,6 +27,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
@@ -46,6 +48,7 @@ import ua.ternopil.pinaccounting.pinaccounting.ui.ZoomPane;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -66,6 +69,7 @@ public class ProjectWorkspaceController {
     private static final double TABLE_HEADER_HEIGHT = 52;
     private static final double CATEGORY_ROW_HEIGHT = 38;
     private static final double OPERATION_ROW_HEIGHT = 44;
+    private static final double CATEGORY_SUBTOTAL_ROW_HEIGHT = 36;
     private static final double TABLE_FOOTER_HEIGHT = 46;
 
     @FXML private Label projectTitle;
@@ -379,6 +383,10 @@ public class ProjectWorkspaceController {
                     centerRows.getChildren().add(operationWorkerRow(operation, visibleWorkers));
                     rightRows.getChildren().add(operationRightCell(operation));
                 }
+                List<Operation> categoryOperations = grouped.get(category);
+                leftRows.getChildren().add(categorySubtotalLeftRow(leftColumns, categoryOperations));
+                centerRows.getChildren().add(categorySubtotalWorkerRow(visibleWorkers));
+                rightRows.getChildren().add(categorySubtotalRightCell());
             }
         }
         if (showWorkerHorizontalBar) {
@@ -389,20 +397,36 @@ public class ProjectWorkspaceController {
         tableHeader.setSpacing(0);
         tableBody.setSpacing(0);
         tableFooter.setSpacing(0);
-        tableHeader.getChildren().setAll(createLeftHeader(leftColumns), makeHeaderWorkerScroll(visibleWorkers),
-                createRightHeader(perWorkerMode ? "Нараховано, ₴" : "Разом, шт."));
+        VBox.setVgrow(tableHeader, Priority.NEVER);
+        VBox.setVgrow(tableVerticalScroll, Priority.ALWAYS);
+        VBox.setVgrow(tableFooter, Priority.NEVER);
+        tableVerticalScroll.setMaxHeight(Double.MAX_VALUE);
+        Parent leftHeader = createLeftHeader(leftColumns);
+        ScrollPane centerHeader = makeHeaderWorkerScroll(visibleWorkers);
+        Parent rightHeader = createRightHeader(perWorkerMode ? "Нараховано, ₴" : "Разом, шт.");
+        tableHeader.getChildren().setAll(leftHeader, centerHeader, rightHeader);
+        setComputedHeight(tableHeader, scaled(TABLE_HEADER_HEIGHT));
         setFixedWidth(leftRows, leftWidth);
         setFixedWidth(rightRows, rightColumnWidth);
+        setComputedHeight(leftRows, scaled(OPERATION_ROW_HEIGHT));
+        setComputedHeight(centerRows, scaled(OPERATION_ROW_HEIGHT));
+        setComputedHeight(rightRows, scaled(OPERATION_ROW_HEIGHT));
         double centerRowsHeight = centerRows.getChildren().stream()
                 .mapToDouble(node -> node.prefHeight(-1)).sum();
+        ScrollPane bodyScroll = makeBodyWorkerScroll(centerRows, visibleWorkers, centerRowsHeight,
+                showWorkerHorizontalBar);
         tableBody.getChildren().setAll(leftRows,
-                makeBodyWorkerScroll(centerRows, visibleWorkers, centerRowsHeight, showWorkerHorizontalBar),
+                bodyScroll,
                 createRightRows(rightRows));
+        setComputedHeight(tableBody, scaled(OPERATION_ROW_HEIGHT));
         tableFooter.getChildren().setAll(createFooterLabel(leftWidth), makeFooterWorkerScroll(visibleWorkers),
                 createFooterTotal());
+        setComputedHeight(tableFooter, scaled(TABLE_FOOTER_HEIGHT));
         ZoomPane.applyRenderingHints(tableCard);
         synchronizeHorizontalScroll();
         Platform.runLater(() -> {
+            synchronizeHeaderHeights(leftHeader, centerHeader, rightHeader);
+            synchronizeBodyRowHeights(leftRows, centerRows, rightRows, bodyScroll, showWorkerHorizontalBar);
             if (bodyWorkerScroll != null) bodyWorkerScroll.setHvalue(oldHorizontal);
             tableVerticalScroll.setVvalue(oldVertical);
         });
@@ -467,7 +491,7 @@ public class ProjectWorkspaceController {
         grid.setMinWidth(leftWidth);
         grid.setPrefWidth(leftWidth);
         grid.setMaxWidth(leftWidth);
-        setFixedHeight(grid, scaled(TABLE_HEADER_HEIGHT));
+        setComputedHeight(grid, scaled(TABLE_HEADER_HEIGHT));
         return headerWrap(grid);
     }
 
@@ -479,7 +503,9 @@ public class ProjectWorkspaceController {
             for (Worker worker : workers) content.getChildren().add(workerHeaderCell(worker));
         }
         double contentWidth = Math.max(centerWidth, tableWorkerColumnWidth * workers.size());
-        return workerScroll(content, contentWidth, centerWidth, false, scaled(TABLE_HEADER_HEIGHT));
+        ScrollPane scroll = workerScroll(content, contentWidth, centerWidth, false, scaled(TABLE_HEADER_HEIGHT));
+        setComputedHeight(scroll, scaled(TABLE_HEADER_HEIGHT));
+        return scroll;
     }
 
     private ScrollPane makeBodyWorkerScroll(VBox rows, List<Worker> workers, double rowsHeight,
@@ -487,9 +513,11 @@ public class ProjectWorkspaceController {
         double contentWidth = Math.max(centerWidth, tableWorkerColumnWidth * Math.max(1, workers.size()));
         rows.setMinWidth(contentWidth);
         rows.setPrefWidth(contentWidth);
-        setFixedHeight(rows, rowsHeight);
+        rows.setMaxWidth(contentWidth);
+        setComputedHeight(rows, scaled(OPERATION_ROW_HEIGHT));
         double bodyHeight = rowsHeight + (showHorizontalBar ? scaled(HORIZONTAL_BAR_HEIGHT) : 0);
         bodyWorkerScroll = workerScroll(rows, contentWidth, centerWidth, showHorizontalBar, bodyHeight);
+        setComputedHeight(bodyWorkerScroll, scaled(OPERATION_ROW_HEIGHT));
         return bodyWorkerScroll;
     }
 
@@ -545,12 +573,105 @@ public class ProjectWorkspaceController {
         });
     }
 
+    private void synchronizeHeaderHeights(Parent leftHeader, ScrollPane centerHeader, Parent rightHeader) {
+        if (!(leftHeader instanceof Region left) || !(rightHeader instanceof Region right)) return;
+        left.applyCss();
+        centerHeader.applyCss();
+        right.applyCss();
+        double target = Math.max(scaled(TABLE_HEADER_HEIGHT), Math.max(
+                preferredHeight(left, leftWidth), Math.max(
+                        preferredSectionHeight(centerHeader, centerWidth), preferredHeight(right, rightColumnWidth))));
+        setSynchronizedHeight(left, target);
+        setSynchronizedHeight(centerHeader, target);
+        setSynchronizedHeight(right, target);
+        tableHeader.requestLayout();
+    }
+
+    private void synchronizeBodyRowHeights(VBox leftRows, VBox centerRows, VBox rightRows,
+                                           ScrollPane bodyScroll, boolean showHorizontalBar) {
+        leftRows.applyCss();
+        centerRows.applyCss();
+        rightRows.applyCss();
+        leftRows.layout();
+        int rowsToSynchronize = Math.min(centerRows.getChildren().size(),
+                Math.min(leftRows.getChildren().size(), rightRows.getChildren().size()));
+        for (int i = 0; i < rowsToSynchronize; i++) {
+            if (!(leftRows.getChildren().get(i) instanceof Region left)
+                    || !(centerRows.getChildren().get(i) instanceof Region center)
+                    || !(rightRows.getChildren().get(i) instanceof Region right)) continue;
+            left.applyCss();
+            center.applyCss();
+            right.applyCss();
+            double target = Math.max(preferredHeight(left, leftWidth), Math.max(
+                    preferredHeight(center, centerWidth), preferredHeight(right, rightColumnWidth)));
+            if (left.getHeight() > 0) target = Math.max(target, left.getHeight());
+            target = Math.ceil(target);
+            setSynchronizedHeight(left, target);
+            setSynchronizedHeight(center, target);
+            setSynchronizedHeight(right, target);
+
+            double rowMinHeight = target;
+            left.heightProperty().addListener((observable, previous, current) -> {
+                if (current.doubleValue() <= 0) return;
+                double height = Math.max(rowMinHeight, Math.ceil(current.doubleValue()));
+                setSynchronizedHeight(left, height);
+                setSynchronizedHeight(center, height);
+                setSynchronizedHeight(right, height);
+                updateBodyRowsHeight(centerRows, bodyScroll, showHorizontalBar);
+            });
+        }
+        updateBodyRowsHeight(centerRows, bodyScroll, showHorizontalBar);
+        leftRows.requestLayout();
+        centerRows.requestLayout();
+        rightRows.requestLayout();
+        tableBody.requestLayout();
+    }
+
+    private double preferredSectionHeight(Region section, double width) {
+        if (section instanceof ScrollPane scroll && scroll.getContent() instanceof Region content) {
+            double contentWidth = content.prefWidth(-1);
+            return preferredHeight(content, contentWidth > 0 ? contentWidth : width);
+        }
+        return preferredHeight(section, width);
+    }
+
+    private double preferredHeight(Region region, double width) {
+        double minHeight = region.minHeight(width);
+        double prefHeight = region.prefHeight(width);
+        if (!Double.isFinite(minHeight) || minHeight < 0) minHeight = 0;
+        if (!Double.isFinite(prefHeight) || prefHeight < 0) prefHeight = minHeight;
+        return Math.ceil(Math.max(minHeight, prefHeight));
+    }
+
+    private void setSynchronizedHeight(Region region, double height) {
+        setComputedHeight(region, height);
+        if (region instanceof ScrollPane scroll && scroll.getContent() instanceof Region content) {
+            setSynchronizedHeight(content, height);
+        } else if (region instanceof Pane pane) {
+            pane.getChildrenUnmodifiable().stream()
+                    .filter(Node::isManaged)
+                    .filter(Region.class::isInstance)
+                    .map(Region.class::cast)
+                    .forEach(child -> setSynchronizedHeight(child, height));
+        }
+    }
+
+    private void updateBodyRowsHeight(VBox centerRows, ScrollPane bodyScroll, boolean showHorizontalBar) {
+        double rowsHeight = centerRows.getChildren().stream()
+                .filter(Region.class::isInstance)
+                .map(Region.class::cast)
+                .mapToDouble(region -> Math.max(region.minHeight(-1), region.prefHeight(-1)))
+                .sum();
+        setComputedHeight(centerRows, rowsHeight);
+        setFixedHeight(bodyScroll, rowsHeight + (showHorizontalBar ? scaled(HORIZONTAL_BAR_HEIGHT) : 0));
+    }
+
     private HBox headerWrap(Parent node) {
         HBox wrap = new HBox(node);
         wrap.setMinWidth(leftWidth);
         wrap.setPrefWidth(leftWidth);
         wrap.setMaxWidth(leftWidth);
-        setFixedHeight(wrap, scaled(TABLE_HEADER_HEIGHT));
+        setComputedHeight(wrap, scaled(TABLE_HEADER_HEIGHT));
         return wrap;
     }
 
@@ -561,18 +682,16 @@ public class ProjectWorkspaceController {
         grid.setVgap(0);
         grid.setSnapToPixel(true);
         addColumnConstraints(grid, columns.values().stream().mapToDouble(Double::doubleValue).toArray());
-        Label name = new Label(operation.getName());
-        name.getStyleClass().add("operation-name-cell");
-        name.setWrapText(true);
+        Label name = dynamicTableCell(operation.getName(), "operation-name-cell",
+                columns.get("operation"), scaled(OPERATION_ROW_HEIGHT));
         name.setAlignment(Pos.CENTER_LEFT);
-        name.setMinWidth(columns.get("operation"));
-        name.setPrefWidth(columns.get("operation"));
-        name.setMaxWidth(columns.get("operation"));
-        setFixedHeight(name, scaled(OPERATION_ROW_HEIGHT));
-        Label time = tableLabel(Integer.toString(operation.getTimeSeconds()), "workspace-data-cell centered-cell");
-        Label rate = tableLabel(UiFormatters.decimal(operation.getRatePerSecond()), "workspace-data-cell centered-cell");
-        Label price = tableLabel(UiFormatters.decimal(calculator.calculateUnitPrice(operation)),
-                "workspace-data-cell centered-cell unit-price-cell");
+        Label time = dynamicTableCell(Integer.toString(operation.getTimeSeconds()),
+                "workspace-data-cell centered-cell", columns.get("time"), scaled(OPERATION_ROW_HEIGHT));
+        Label rate = dynamicTableCell(UiFormatters.decimal(operation.getRatePerSecond()),
+                "workspace-data-cell centered-cell", columns.get("rate"), scaled(OPERATION_ROW_HEIGHT));
+        Label price = dynamicTableCell(UiFormatters.decimal(calculator.calculateUnitPrice(operation)),
+                "workspace-data-cell centered-cell unit-price-cell", columns.get("price"),
+                scaled(OPERATION_ROW_HEIGHT));
         makeOperationFieldEditable(name, operation, "Редагувати назву операції");
         makeOperationFieldEditable(time, operation, "Редагувати норму часу");
         makeOperationFieldEditable(rate, operation, "Редагувати ціну секунди");
@@ -580,7 +699,7 @@ public class ProjectWorkspaceController {
         grid.add(time, 1, 0);
         grid.add(rate, 2, 0);
         grid.add(price, 3, 0);
-        setFixedHeight(grid, scaled(OPERATION_ROW_HEIGHT));
+        setComputedHeight(grid, scaled(OPERATION_ROW_HEIGHT));
         grid.setMinWidth(leftWidth);
         grid.setPrefWidth(leftWidth);
         grid.setMaxWidth(leftWidth);
@@ -598,7 +717,7 @@ public class ProjectWorkspaceController {
         HBox row = new HBox(0);
         row.getStyleClass().add("workspace-center-row");
         if (workers.isEmpty()) {
-            row.getChildren().add(tableCell("Додайте працівників до проєкту", "workspace-empty-cell",
+            row.getChildren().add(dynamicTableCell("Додайте працівників до проєкту", "workspace-empty-cell",
                     Math.max(centerWidth, tableWorkerColumnWidth), scaled(OPERATION_ROW_HEIGHT)));
         } else {
             for (Worker worker : workers) {
@@ -608,13 +727,74 @@ public class ProjectWorkspaceController {
                 value.setMinWidth(tableWorkerColumnWidth);
                 value.setPrefWidth(tableWorkerColumnWidth);
                 value.setMaxWidth(tableWorkerColumnWidth);
-                setFixedHeight(value, scaled(OPERATION_ROW_HEIGHT));
+                setComputedHeight(value, scaled(OPERATION_ROW_HEIGHT));
                 value.setOnMouseClicked(event -> beginQuantityEdit(value, operation, worker, quantity));
                 row.getChildren().add(value);
             }
         }
-        setFixedHeight(row, scaled(OPERATION_ROW_HEIGHT));
+        setComputedHeight(row, scaled(OPERATION_ROW_HEIGHT));
         return row;
+    }
+
+    private GridPane categorySubtotalLeftRow(Map<String, Double> columns, List<Operation> operations) {
+        GridPane grid = new GridPane();
+        grid.getStyleClass().add("workspace-left-row");
+        grid.setHgap(0);
+        grid.setVgap(0);
+        grid.setSnapToPixel(true);
+        addColumnConstraints(grid, columns.values().stream().mapToDouble(Double::doubleValue).toArray());
+
+        Label label = tableCell("Разом за категорією:", "category-subtotal-cell category-subtotal-label",
+                columns.get("operation"), scaled(CATEGORY_SUBTOTAL_ROW_HEIGHT));
+        label.setAlignment(Pos.CENTER_LEFT);
+        Label time = tableCell("", "category-subtotal-cell", columns.get("time"),
+                scaled(CATEGORY_SUBTOTAL_ROW_HEIGHT));
+        Label rate = tableCell("", "category-subtotal-cell", columns.get("rate"),
+                scaled(CATEGORY_SUBTOTAL_ROW_HEIGHT));
+        BigDecimal total = categoryUnitPriceTotal(operations);
+        Label price = tableCell(UiFormatters.decimal(total),
+                "category-subtotal-cell category-subtotal-value centered-cell", columns.get("price"),
+                scaled(CATEGORY_SUBTOTAL_ROW_HEIGHT));
+        String breakdown = operations.stream().map(calculator::calculateUnitPrice)
+                .map(UiFormatters::decimal).collect(Collectors.joining(" + "));
+        if (!breakdown.isBlank()) {
+            price.setTooltip(new Tooltip("Сума розцінок: " + breakdown + " = "
+                    + UiFormatters.decimal(total) + " ₴/шт."));
+        }
+
+        grid.add(label, 0, 0);
+        grid.add(time, 1, 0);
+        grid.add(rate, 2, 0);
+        grid.add(price, 3, 0);
+        setFixedWidth(grid, leftWidth);
+        setFixedHeight(grid, scaled(CATEGORY_SUBTOTAL_ROW_HEIGHT));
+        return grid;
+    }
+
+    private HBox categorySubtotalWorkerRow(List<Worker> workers) {
+        HBox row = new HBox(0);
+        row.getStyleClass().add("workspace-center-row");
+        if (workers.isEmpty()) {
+            row.getChildren().add(tableCell("", "category-subtotal-cell",
+                    Math.max(centerWidth, tableWorkerColumnWidth), scaled(CATEGORY_SUBTOTAL_ROW_HEIGHT)));
+        } else {
+            for (int i = 0; i < workers.size(); i++) {
+                row.getChildren().add(tableCell("", "category-subtotal-cell", tableWorkerColumnWidth,
+                        scaled(CATEGORY_SUBTOTAL_ROW_HEIGHT)));
+            }
+        }
+        setFixedHeight(row, scaled(CATEGORY_SUBTOTAL_ROW_HEIGHT));
+        return row;
+    }
+
+    private Label categorySubtotalRightCell() {
+        return tableCell("", "category-subtotal-cell", rightColumnWidth,
+                scaled(CATEGORY_SUBTOTAL_ROW_HEIGHT));
+    }
+
+    private BigDecimal categoryUnitPriceTotal(List<Operation> operations) {
+        return operations.stream().map(calculator::calculateUnitPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
     }
 
     private void beginQuantityEdit(Label cell, Operation operation, Worker worker, long current) {
@@ -665,12 +845,12 @@ public class ProjectWorkspaceController {
             BigDecimal pay = worker == null ? BigDecimal.ZERO
                     : calculator.calculateRowWorkerPay(project, operation, worker.getId());
             long quantity = worker == null ? 0 : assignmentQuantity(operation.getId(), worker.getId());
-            return tableCell(quantity == 0 ? "—" : UiFormatters.money(pay),
+            return dynamicTableCell(quantity == 0 ? "—" : UiFormatters.money(pay),
                     "workspace-right-row" + (quantity > 0 ? " emphasized-cell" : ""),
                     rightColumnWidth, scaled(OPERATION_ROW_HEIGHT));
         }
         long total = calculator.calculateTotalOperationQty(project, operation.getId());
-        return tableCell(total == 0 ? "—" : Long.toString(total), "workspace-right-row emphasized-cell",
+        return dynamicTableCell(total == 0 ? "—" : Long.toString(total), "workspace-right-row emphasized-cell",
                 rightColumnWidth, scaled(OPERATION_ROW_HEIGHT));
     }
 
@@ -680,13 +860,13 @@ public class ProjectWorkspaceController {
     }
 
     private HBox createRightHeader(String title) {
-        Label label = tableCell(title, "workspace-header-cell centered-cell right-header-cell",
+        Label label = dynamicTableCell(title, "workspace-header-cell centered-cell right-header-cell",
                 rightColumnWidth, scaled(TABLE_HEADER_HEIGHT));
         HBox wrapper = new HBox(label);
         wrapper.setMinWidth(rightColumnWidth);
         wrapper.setPrefWidth(rightColumnWidth);
         wrapper.setMaxWidth(rightColumnWidth);
-        setFixedHeight(wrapper, scaled(TABLE_HEADER_HEIGHT));
+        setComputedHeight(wrapper, scaled(TABLE_HEADER_HEIGHT));
         return wrapper;
     }
 
@@ -730,9 +910,14 @@ public class ProjectWorkspaceController {
         Label name = new Label(worker.getFullName());
         name.getStyleClass().add("worker-column-name");
         name.setWrapText(true);
+        name.setTextOverrun(OverrunStyle.CLIP);
+        name.setMinHeight(Region.USE_PREF_SIZE);
+        name.setPrefHeight(Region.USE_COMPUTED_SIZE);
+        name.setMaxHeight(Region.USE_COMPUTED_SIZE);
         name.setMaxWidth(tableWorkerColumnWidth - scaled(70));
         content.getChildren().addAll(badge, name);
         content.getStyleClass().add("worker-header-cell");
+        setComputedHeight(content, scaled(TABLE_HEADER_HEIGHT));
         content.setMinWidth(tableWorkerColumnWidth);
         content.setPrefWidth(tableWorkerColumnWidth);
         content.setMaxWidth(tableWorkerColumnWidth);
@@ -748,7 +933,9 @@ public class ProjectWorkspaceController {
         holder.setMinWidth(tableWorkerColumnWidth);
         holder.setPrefWidth(tableWorkerColumnWidth);
         holder.setMaxWidth(tableWorkerColumnWidth);
-        setFixedHeight(holder, scaled(TABLE_HEADER_HEIGHT));
+        holder.setWrapText(true);
+        holder.setTextOverrun(OverrunStyle.CLIP);
+        setComputedHeight(holder, scaled(TABLE_HEADER_HEIGHT));
         return holder;
     }
 
@@ -766,6 +953,8 @@ public class ProjectWorkspaceController {
         label.getStyleClass().addAll("workspace-data-cell");
         for (String style : styleClass.split(" ")) if (!style.isBlank()) label.getStyleClass().add(style);
         label.setAlignment(Pos.CENTER);
+        label.setWrapText(true);
+        label.setTextOverrun(OverrunStyle.CLIP);
         label.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         return label;
     }
@@ -780,6 +969,17 @@ public class ProjectWorkspaceController {
         return label;
     }
 
+    private Label dynamicTableCell(String text, String styleClass, double width, double minimumHeight) {
+        Label label = tableLabel(text, styleClass);
+        setFixedWidth(label, width);
+        label.setPadding(new Insets(scaled(8), scaled(12), scaled(8), scaled(12)));
+        label.setMinHeight(Region.USE_PREF_SIZE);
+        label.setPrefHeight(Region.USE_COMPUTED_SIZE);
+        label.setMaxHeight(Region.USE_COMPUTED_SIZE);
+        if (styleClass.contains("category-band")) label.setMinHeight(minimumHeight);
+        return label;
+    }
+
     private void addColumnConstraints(GridPane grid, double... widths) {
         for (double width : widths) {
             ColumnConstraints constraint = new ColumnConstraints(width, width, width);
@@ -788,19 +988,19 @@ public class ProjectWorkspaceController {
     }
 
     private void addHeaderCell(GridPane grid, String text, int column, double width, String extraStyle) {
-        Label label = tableCell(text, "workspace-header-cell " + extraStyle, width,
+        Label label = dynamicTableCell(text, "workspace-header-cell " + extraStyle, width,
                 scaled(TABLE_HEADER_HEIGHT));
         grid.add(label, column, 0);
     }
 
     private Label headerPlaceholder(String text, double width) {
-        return tableCell(text, "workspace-header-cell centered-cell", width,
+        return dynamicTableCell(text, "workspace-header-cell centered-cell", width,
                 scaled(TABLE_HEADER_HEIGHT));
     }
 
     private Label categoryBand(String category, double width, boolean showName) {
         String arrow = collapsedCategories.contains(category) ? "›   " : "⌄   ";
-        Label label = tableCell(showName ? arrow + category : "", "category-band", width,
+        Label label = dynamicTableCell(showName ? arrow + category : "", "category-band", width,
                 scaled(CATEGORY_ROW_HEIGHT));
         if (showName) {
             label.setAlignment(Pos.CENTER_LEFT);
@@ -855,6 +1055,12 @@ public class ProjectWorkspaceController {
         region.setMinHeight(height);
         region.setPrefHeight(height);
         region.setMaxHeight(height);
+    }
+
+    private void setComputedHeight(Region region, double minimumHeight) {
+        region.setMinHeight(minimumHeight);
+        region.setPrefHeight(Region.USE_COMPUTED_SIZE);
+        region.setMaxHeight(Region.USE_PREF_SIZE);
     }
 
     private void setFixedWidth(Region region, double width) {

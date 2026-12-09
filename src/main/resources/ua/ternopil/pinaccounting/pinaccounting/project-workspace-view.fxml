@@ -64,14 +64,16 @@
         </HBox>
 
         <VBox fx:id="tableCard" VBox.vgrow="ALWAYS" spacing="0.0" styleClass="workspace-table-card">
-            <HBox fx:id="tableHeader" alignment="CENTER_LEFT" styleClass="workspace-table-header" />
+            <HBox fx:id="tableHeader" alignment="CENTER_LEFT" styleClass="workspace-table-header"
+                  VBox.vgrow="NEVER" />
             <ScrollPane fx:id="tableVerticalScroll" fitToWidth="true" hbarPolicy="NEVER"
                         vbarPolicy="AS_NEEDED" styleClass="workspace-vertical-scroll" VBox.vgrow="ALWAYS">
                 <content>
                     <HBox fx:id="tableBody" alignment="TOP_LEFT" styleClass="workspace-table-body" />
                 </content>
             </ScrollPane>
-            <HBox fx:id="tableFooter" alignment="CENTER_LEFT" styleClass="workspace-table-footer" />
+            <HBox fx:id="tableFooter" alignment="CENTER_LEFT" styleClass="workspace-table-footer"
+                  VBox.vgrow="NEVER" />
         </VBox>
     </VBox>
 

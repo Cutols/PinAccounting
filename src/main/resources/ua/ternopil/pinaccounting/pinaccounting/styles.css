@@ -823,12 +823,14 @@
     -fx-background-color: #FCFCFF;
     -fx-border-color: transparent #E5E7EB #E5E7EB transparent;
     -fx-border-width: 0 1px 1px 0;
-    -fx-padding: 0 5px;
+    -fx-padding: 8px 6px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 14px;
     -fx-font-weight: 700;
     -fx-alignment: CENTER_LEFT;
     -fx-text-alignment: CENTER;
+    -fx-wrap-text: true;
+    -fx-text-overrun: clip;
 }
 
 .centered-cell {
@@ -846,6 +848,8 @@
     -fx-border-width: 0 1px 1px 0;
     -fx-padding: 0;
     -fx-alignment: CENTER;
+    -fx-wrap-text: true;
+    -fx-text-overrun: clip;
 }
 
 .worker-header-cell {
@@ -879,6 +883,8 @@
     -fx-text-fill: #171B2A;
     -fx-font-size: 15px;
     -fx-font-weight: 700;
+    -fx-wrap-text: true;
+    -fx-text-overrun: clip;
 }
 
 .workspace-horizontal-scroll,
@@ -921,9 +927,11 @@
     -fx-background-color: #FFFFFF;
     -fx-border-color: transparent #E5E7EB #E5E7EB transparent;
     -fx-border-width: 0 1px 1px 0;
-    -fx-padding: 9px 12px;
+    -fx-padding: 8px 12px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 17px;
+    -fx-wrap-text: true;
+    -fx-text-overrun: clip;
 }
 
 .operation-editable {
@@ -938,20 +946,24 @@
     -fx-background-color: #FFFFFF;
     -fx-border-color: transparent #E5E7EB #E5E7EB transparent;
     -fx-border-width: 0 1px 1px 0;
-    -fx-padding: 0 12px;
+    -fx-padding: 8px 12px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 16px;
+    -fx-wrap-text: true;
+    -fx-text-overrun: clip;
 }
 
 .category-band {
     -fx-background-color: #EDE9FE;
     -fx-border-color: transparent transparent #E5E7EB transparent;
     -fx-border-width: 0 0 1px 0;
-    -fx-padding: 0 20px;
+    -fx-padding: 8px 20px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 18px;
     -fx-font-weight: 700;
     -fx-cursor: hand;
+    -fx-wrap-text: true;
+    -fx-text-overrun: clip;
 }
 
 .quantity-cell {
@@ -962,6 +974,8 @@
     -fx-text-fill: #171B2A;
     -fx-font-size: 17px;
     -fx-cursor: hand;
+    -fx-wrap-text: true;
+    -fx-text-overrun: clip;
 }
 
 .quantity-cell:hover {
@@ -988,6 +1002,8 @@
     -fx-alignment: CENTER;
     -fx-text-fill: #171B2A;
     -fx-font-size: 17px;
+    -fx-wrap-text: true;
+    -fx-text-overrun: clip;
 }
 
 .emphasized-cell {
@@ -1215,7 +1231,7 @@
 .issue-operation-row {
     -fx-background-color: transparent;
     -fx-background-radius: 6px;
-    -fx-padding: 7px 9px;
+    -fx-padding: 8px 9px;
     -fx-spacing: 10px;
     -fx-min-height: 38px;
     -fx-cursor: hand;
@@ -1248,9 +1264,37 @@
     -fx-background-color: #FFFFFF;
 }
 
+.issue-operation-name {
+    -fx-text-fill: #171B2A;
+    -fx-font-size: 14px;
+    -fx-wrap-text: true;
+    -fx-text-overrun: clip;
+}
+
+.issue-operation-status {
+    -fx-background-radius: 10px;
+    -fx-padding: 2px 8px;
+    -fx-font-size: 11px;
+    -fx-font-weight: 600;
+    -fx-wrap-text: true;
+    -fx-text-overrun: clip;
+}
+
+.issue-operation-status-issued {
+    -fx-background-color: #DCFCE7;
+    -fx-text-fill: #15803D;
+}
+
+.issue-operation-status-project {
+    -fx-background-color: #F3F4F6;
+    -fx-text-fill: #6B7280;
+}
+
 .issue-operation-price {
     -fx-text-fill: #6B7280;
     -fx-font-size: 13px;
+    -fx-wrap-text: true;
+    -fx-text-overrun: clip;
 }
 
 .issue-operation-list-empty {
@@ -1455,5 +1499,25 @@
 
 .danger-solid-button:hover {
     -fx-background-color: #DC2626;
+}
+
+.category-subtotal-cell {
+    -fx-background-color: #F5F3FF;
+    -fx-border-color: transparent #E5E7EB #E5E7EB transparent;
+    -fx-border-width: 0 1px 1px 0;
+    -fx-padding: 0 8px;
+    -fx-text-fill: #4B5563;
+    -fx-font-size: 13px;
+}
+
+.category-subtotal-label {
+    -fx-padding: 0 12px;
+    -fx-font-weight: 700;
+}
+
+.category-subtotal-value {
+    -fx-text-fill: #6B12D9;
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
 }
 
