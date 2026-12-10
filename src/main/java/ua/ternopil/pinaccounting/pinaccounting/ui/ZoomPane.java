@@ -27,6 +27,7 @@ public final class ZoomPane extends Pane {
             "/ua/ternopil/pinaccounting/pinaccounting/styles.css";
     private static final Pattern BORDER_WIDTH = Pattern.compile("(?im)(-fx-border-width\\s*:\\s*)([^;]+)(;)");
     private static final Pattern PIXEL_VALUE = Pattern.compile("(?<![\\w.])(-?\\d+(?:\\.\\d+)?)px\\b");
+    private static final java.util.Map<Integer, String> stylesheets = new java.util.HashMap<>();
 
     private final Region rootPane;
     private final DoubleProperty zoomFactor = new SimpleDoubleProperty(1.0);
@@ -60,6 +61,8 @@ public final class ZoomPane extends Pane {
         if (source == null) return "";
         try {
             int percent = (int) Math.round(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, factor)) * 100);
+            String cached = stylesheets.get(percent);
+            if (cached != null) return cached;
             Path directory = Path.of(System.getProperty("java.io.tmpdir"), "pinaccounting-ui");
             Files.createDirectories(directory);
             Path scaledFile = directory.resolve("styles-" + percent + ".css");
@@ -72,7 +75,9 @@ public final class ZoomPane extends Pane {
                     || !Files.readString(scaledFile, StandardCharsets.UTF_8).equals(scaledCss)) {
                 Files.writeString(scaledFile, scaledCss, StandardCharsets.UTF_8);
             }
-            return scaledFile.toUri().toString();
+            String url = scaledFile.toUri().toString();
+            stylesheets.put(percent, url);
+            return url;
         } catch (IOException | RuntimeException exception) {
             return source.toExternalForm();
         }
@@ -89,7 +94,6 @@ public final class ZoomPane extends Pane {
     private void applyZoomStyles() {
         rootPane.setStyle("-fx-font-size: "
                 + String.format(Locale.US, "%.2fpx;", 14.0 * getZoomFactor()));
-        refreshRenderingHints();
 
         Scene scene = getScene();
         if (scene == null) return;
@@ -105,7 +109,6 @@ public final class ZoomPane extends Pane {
             scene.getStylesheets().add(nextScaled);
         }
         attachedScaledStylesheet = nextScaled;
-        rootPane.applyCss();
         requestLayout();
     }
 

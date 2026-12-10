@@ -11,7 +11,9 @@ import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.ScrollEvent;
+import javafx.geometry.Pos;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 import ua.ternopil.pinaccounting.pinaccounting.model.PayrollData;
@@ -65,6 +67,9 @@ public class MainController {
         this.data = data;
         this.storageService = storageService;
         this.zoomPane = (ZoomPane) stage.getScene().getRoot();
+        contentHost.setAlignment(Pos.TOP_LEFT);
+        contentHost.setMinSize(0, 0);
+        contentHost.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         stage.setOnCloseRequest(this::handleWindowCloseRequest);
         try {
             zoomScale = storageService.loadZoomScale();
@@ -167,7 +172,7 @@ public class MainController {
             HomeController controller = loader.getController();
             controller.configure(data, calculator, this::createProject, this::openProject,
                     this::duplicateProject, this::deleteProject);
-            contentHost.getChildren().setAll((Parent) loader.getRoot());
+            setActiveScreen((Parent) loader.getRoot());
             if (zoomPane != null) zoomPane.refreshRenderingHints();
             setActiveNavigation(homeNavButton);
         } catch (Exception exception) {
@@ -181,7 +186,7 @@ public class MainController {
             FXMLLoader loader = loadScreen("employees-view.fxml");
             EmployeesController controller = loader.getController();
             controller.configure(data, calculator, this::createWorker, this::editWorker);
-            contentHost.getChildren().setAll((Parent) loader.getRoot());
+            setActiveScreen((Parent) loader.getRoot());
             if (zoomPane != null) zoomPane.refreshRenderingHints();
             setActiveNavigation(employeesNavButton);
         } catch (Exception exception) {
@@ -197,7 +202,7 @@ public class MainController {
             controller.configure(project, data, calculator, stage,
                     () -> navigateFromWorkspace(this::showHome), this::saveData,
                     () -> createWorkerForProject(project));
-            contentHost.getChildren().setAll((Parent) loader.getRoot());
+            setActiveScreen((Parent) loader.getRoot());
             if (zoomPane != null) zoomPane.refreshRenderingHints();
             setActiveNavigation(null);
         } catch (Exception exception) {
@@ -209,6 +214,14 @@ public class MainController {
         FXMLLoader loader = new FXMLLoader(MainController.class.getResource(FXML_BASE + fileName));
         loader.load();
         return loader;
+    }
+
+    private void setActiveScreen(Parent screen) {
+        if (screen instanceof Region region) {
+            region.setMinSize(0, 0);
+            region.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        }
+        contentHost.getChildren().setAll(screen);
     }
 
     private void navigateFromWorkspace(Runnable destination) {

@@ -54,6 +54,6 @@
         </HBox>
     </top>
     <center>
-        <StackPane fx:id="contentHost" />
+        <StackPane fx:id="contentHost" alignment="TOP_LEFT" />
     </center>
 </BorderPane>

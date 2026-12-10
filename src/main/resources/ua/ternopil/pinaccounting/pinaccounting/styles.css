@@ -608,6 +608,10 @@
     -fx-background-color: #F4F5F9;
 }
 
+.workspace-root {
+    -fx-alignment: TOP_LEFT;
+}
+
 .workspace-layout {
     -fx-padding: 20px 28px 24px 28px;
     -fx-spacing: 16px;
@@ -642,7 +646,24 @@
 
 .workspace-heading-row {
     -fx-min-height: 68px;
-    -fx-pref-height: 68px;
+}
+
+.workspace-heading-actions,
+.workspace-toolbar-actions {
+    -fx-alignment: CENTER_RIGHT;
+    -fx-column-halignment: RIGHT;
+    -fx-row-valignment: CENTER;
+    -fx-padding: 0;
+}
+
+.workspace-heading-actions {
+    -fx-hgap: 12px;
+    -fx-vgap: 8px;
+}
+
+.workspace-toolbar-actions {
+    -fx-hgap: 12px;
+    -fx-vgap: 8px;
 }
 
 .workspace-title {
@@ -693,7 +714,6 @@
 
 .workspace-toolbar {
     -fx-min-height: 50px;
-    -fx-pref-height: 50px;
 }
 
 .segmented-control {
@@ -782,20 +802,30 @@
 }
 
 .workspace-table-card {
+    /* Unitless lengths keep the frame and its clip in the same coordinates at every zoom. */
     -fx-background-color: #FFFFFF;
-    -fx-background-radius: 12px;
-    -fx-border-color: #CBD5E1;
-    -fx-border-radius: 12px;
-    -fx-border-width: 1.5px 0 0 1.5px;
-    -fx-padding: 0;
-    -fx-min-height: 280px;
+    -fx-background-radius: 10;
+    -fx-background-insets: 1.5;
+    -fx-border-color: #94A3B8;
+    -fx-border-radius: 10;
+    -fx-border-width: 1.5;
+    -fx-border-insets: 0;
+    -fx-padding: 1.5;
+    -fx-min-height: 0;
 }
 
 .workspace-table-header,
 .workspace-table-footer {
-    -fx-background-color: #FCFCFF;
+    -fx-background-color: #FFFFFF;
     -fx-spacing: 0;
     -fx-padding: 0;
+}
+
+.workspace-vertical-scroll .list-cell {
+    -fx-padding: 0;
+    -fx-background-color: white;
+    -fx-graphic-text-gap: 0;
+    -fx-content-display: graphic-only;
 }
 
 .workspace-table-body {
@@ -803,13 +833,22 @@
     -fx-padding: 0;
 }
 
-.workspace-table-header {
-    -fx-background-radius: 12px 12px 0 0;
+.workspace-table-footer {
+    -fx-background-color: #EDE9FE;
+    -fx-border-color: #94A3B8 transparent transparent transparent;
+    -fx-border-width: 1.5px 0 0 0;
+    -fx-border-insets: 0;
 }
 
-.workspace-table-footer {
-    -fx-background-color: #E8DCFF;
-    -fx-background-radius: 0 0 12px 12px;
+.workspace-header-gutter {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: transparent transparent #94A3B8 transparent;
+    -fx-border-width: 0 0 1.5px 0;
+    -fx-border-insets: 0;
+}
+
+.workspace-footer-gutter {
+    -fx-background-color: #EDE9FE;
 }
 
 .workspace-left-row {
@@ -820,9 +859,10 @@
 }
 
 .workspace-header-cell {
-    -fx-background-color: #FCFCFF;
-    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: transparent #94A3B8 #94A3B8 transparent;
     -fx-border-width: 0 1.5px 1.5px 0;
+    -fx-border-insets: 0;
     -fx-padding: 8px 6px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 14px;
@@ -843,13 +883,57 @@
 }
 
 .workspace-worker-header-holder {
-    -fx-background-color: #FCFCFF;
-    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: transparent #94A3B8 #94A3B8 transparent;
     -fx-border-width: 0 1.5px 1.5px 0;
+    -fx-border-insets: 0;
     -fx-padding: 0;
     -fx-alignment: CENTER;
     -fx-wrap-text: true;
     -fx-text-overrun: clip;
+}
+
+.workspace-header-cell,
+.workspace-worker-header-holder,
+.workspace-data-cell,
+.operation-name-cell,
+.category-band,
+.quantity-cell,
+.workspace-right-row,
+.workspace-empty-cell,
+.category-subtotal-cell,
+.workspace-footer-label,
+.workspace-footer-worker,
+.workspace-footer-total {
+    -fx-background-insets: 0;
+    -fx-border-insets: 0;
+}
+
+.workspace-grid-divider {
+    -fx-background-color: #94A3B8;
+}
+
+.workspace-table-card .left-section-edge-cell,
+.workspace-table-card .scroll-section-edge-cell {
+    -fx-border-color: transparent transparent #94A3B8 transparent;
+    -fx-border-width: 0 0 1.5px 0;
+}
+
+.workspace-table-card .right-section-edge-cell {
+    -fx-border-color: transparent transparent #94A3B8 transparent;
+    -fx-border-width: 0 0 1.5px 0;
+}
+
+.workspace-table-card .table-bottom-edge-cell {
+    -fx-border-color: transparent #94A3B8 transparent transparent;
+    -fx-border-width: 0 1.5px 0 0;
+}
+
+.workspace-table-card .left-section-edge-cell.table-bottom-edge-cell,
+.workspace-table-card .scroll-section-edge-cell.table-bottom-edge-cell,
+.workspace-table-card .right-section-edge-cell.table-bottom-edge-cell {
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
 }
 
 .worker-header-cell {
@@ -891,30 +975,85 @@
 .workspace-vertical-scroll {
     -fx-background-color: transparent;
     -fx-background: transparent;
+    -fx-background-insets: 0;
     -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-border-insets: 0;
     -fx-padding: 0;
 }
 
 .workspace-horizontal-scroll > .viewport,
 .workspace-vertical-scroll > .viewport {
     -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-border-insets: 0;
+    -fx-padding: 0;
+}
+
+.workspace-horizontal-scroll .scroll-bar:horizontal,
+.workspace-vertical-scroll .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
 }
 
 .workspace-horizontal-scroll .scroll-bar:horizontal {
-    -fx-pref-height: 16px;
-    -fx-background-color: transparent;
+    -fx-min-height: 9px;
+    -fx-pref-height: 9px;
+    -fx-max-height: 9px;
+}
+
+.workspace-vertical-scroll .scroll-bar:vertical {
+    -fx-min-width: 9px;
+    -fx-pref-width: 9px;
+    -fx-max-width: 9px;
 }
 
 .workspace-horizontal-scroll .scroll-bar:horizontal .track,
 .workspace-vertical-scroll .scroll-bar:vertical .track {
-    -fx-background-color: #E3E4EC;
-    -fx-background-radius: 12px;
+    -fx-background-color: #F8FAFC;
+    -fx-background-radius: 5px;
+    -fx-background-insets: 1px;
 }
 
 .workspace-horizontal-scroll .scroll-bar:horizontal .thumb,
 .workspace-vertical-scroll .scroll-bar:vertical .thumb {
-    -fx-background-color: #C4C6D3;
-    -fx-background-radius: 12px;
+    -fx-background-color: #CBD5E1;
+    -fx-background-radius: 5px;
+}
+
+.workspace-horizontal-scroll .scroll-bar:horizontal .thumb:hover,
+.workspace-vertical-scroll .scroll-bar:vertical .thumb:hover {
+    -fx-background-color: #94A3B8;
+}
+
+.workspace-horizontal-scroll .scroll-bar .increment-button,
+.workspace-horizontal-scroll .scroll-bar .decrement-button,
+.workspace-vertical-scroll .scroll-bar .increment-button,
+.workspace-vertical-scroll .scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-min-width: 0;
+    -fx-pref-width: 0;
+    -fx-max-width: 0;
+    -fx-min-height: 0;
+    -fx-pref-height: 0;
+    -fx-max-height: 0;
+}
+
+.workspace-horizontal-scroll .scroll-bar .increment-arrow,
+.workspace-horizontal-scroll .scroll-bar .decrement-arrow,
+.workspace-vertical-scroll .scroll-bar .increment-arrow,
+.workspace-vertical-scroll .scroll-bar .decrement-arrow {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-pref-width: 0;
+    -fx-pref-height: 0;
+}
+
+.workspace-vertical-scroll .corner {
+    -fx-background-color: transparent;
 }
 
 .workspace-center-row {
@@ -925,8 +1064,9 @@
 
 .workspace-data-cell {
     -fx-background-color: #FFFFFF;
-    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-color: transparent #94A3B8 #94A3B8 transparent;
     -fx-border-width: 0 1.5px 1.5px 0;
+    -fx-border-insets: 0;
     -fx-padding: 8px 12px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 17px;
@@ -944,8 +1084,9 @@
 
 .operation-name-cell {
     -fx-background-color: #FFFFFF;
-    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-color: transparent #94A3B8 #94A3B8 transparent;
     -fx-border-width: 0 1.5px 1.5px 0;
+    -fx-border-insets: 0;
     -fx-padding: 8px 12px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 16px;
@@ -955,8 +1096,9 @@
 
 .category-band {
     -fx-background-color: #EDE9FE;
-    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-color: transparent #94A3B8 #94A3B8 transparent;
     -fx-border-width: 0 1.5px 1.5px 0;
+    -fx-border-insets: 0;
     -fx-padding: 8px 20px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 18px;
@@ -968,8 +1110,9 @@
 
 .quantity-cell {
     -fx-background-color: #FFFFFF;
-    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-color: transparent #94A3B8 #94A3B8 transparent;
     -fx-border-width: 0 1.5px 1.5px 0;
+    -fx-border-insets: 0;
     -fx-alignment: CENTER;
     -fx-text-fill: #171B2A;
     -fx-font-size: 17px;
@@ -997,8 +1140,9 @@
 
 .workspace-right-row {
     -fx-background-color: #F2ECFF;
-    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-color: transparent #94A3B8 #94A3B8 transparent;
     -fx-border-width: 0 1.5px 1.5px 0;
+    -fx-border-insets: 0;
     -fx-alignment: CENTER;
     -fx-text-fill: #171B2A;
     -fx-font-size: 17px;
@@ -1012,8 +1156,9 @@
 
 .workspace-empty-cell {
     -fx-background-color: #FFFFFF;
-    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-color: transparent #94A3B8 #94A3B8 transparent;
     -fx-border-width: 0 1.5px 1.5px 0;
+    -fx-border-insets: 0;
     -fx-text-fill: #707A98;
     -fx-font-size: 15px;
 }
@@ -1025,9 +1170,10 @@
 .workspace-footer-label,
 .workspace-footer-worker,
 .workspace-footer-total {
-    -fx-background-color: #E8DCFF;
-    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-background-color: #EDE9FE;
+    -fx-border-color: transparent #94A3B8 #94A3B8 transparent;
     -fx-border-width: 0 1.5px 1.5px 0;
+    -fx-border-insets: 0;
     -fx-padding: 0 18px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 18px;
@@ -1503,8 +1649,9 @@
 
 .category-subtotal-cell {
     -fx-background-color: #F5F3FF;
-    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-color: transparent #94A3B8 #94A3B8 transparent;
     -fx-border-width: 0 1.5px 1.5px 0;
+    -fx-border-insets: 0;
     -fx-padding: 0 8px;
     -fx-text-fill: #4B5563;
     -fx-font-size: 13px;
