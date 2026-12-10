@@ -38,6 +38,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.RowConstraints;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
@@ -690,6 +691,7 @@ public class ProjectWorkspaceController {
         grid.setPadding(Insets.EMPTY);
         grid.setSnapToPixel(true);
         addColumnConstraints(grid, columns.values().stream().mapToDouble(Double::doubleValue).toArray());
+        addSingleRowConstraints(grid);
         addHeaderCell(grid, "Операція", 0, columns.get("operation"), "first-column-cell");
         addHeaderCell(grid, "Норма часу,\nс/шт.", 1, columns.get("time"), "center");
         addHeaderCell(grid, "Ціна секунди,\n₴/с", 2, columns.get("rate"), "center");
@@ -744,7 +746,7 @@ public class ProjectWorkspaceController {
     private ScrollPane workerScroll(Region content, boolean showBar) {
         ScrollPane scroll = new ScrollPane(content);
         configureScrollPane(scroll);
-        scroll.setFitToHeight(false);
+        scroll.setFitToHeight(true);
         scroll.setFitToWidth(false);
         scroll.setPannable(true);
         scroll.setHbarPolicy(showBar ? ScrollPane.ScrollBarPolicy.AS_NEEDED : ScrollPane.ScrollBarPolicy.NEVER);
@@ -828,6 +830,7 @@ public class ProjectWorkspaceController {
         grid.setPadding(Insets.EMPTY);
         grid.setSnapToPixel(true);
         addColumnConstraints(grid, columns.values().stream().mapToDouble(Double::doubleValue).toArray());
+        addSingleRowConstraints(grid);
         Label name = dynamicTableCell(operation.getName(), "operation-name-cell first-column-cell",
                 columns.get("operation"), scaled(OPERATION_ROW_HEIGHT));
         name.setAlignment(Pos.CENTER_LEFT);
@@ -891,6 +894,7 @@ public class ProjectWorkspaceController {
         grid.setPadding(Insets.EMPTY);
         grid.setSnapToPixel(true);
         addColumnConstraints(grid, columns.values().stream().mapToDouble(Double::doubleValue).toArray());
+        addSingleRowConstraints(grid);
 
         Label label = tableCell("Разом за категорією:",
                 "category-subtotal-cell category-subtotal-label first-column-cell",
@@ -1136,6 +1140,16 @@ public class ProjectWorkspaceController {
             ColumnConstraints constraint = new ColumnConstraints(width, width, width);
             grid.getColumnConstraints().add(constraint);
         }
+    }
+
+    private void addSingleRowConstraints(GridPane grid) {
+        RowConstraints row = new RowConstraints();
+        row.setMinHeight(Region.USE_COMPUTED_SIZE);
+        row.setPrefHeight(Region.USE_COMPUTED_SIZE);
+        row.setMaxHeight(Double.MAX_VALUE);
+        row.setVgrow(Priority.ALWAYS);
+        row.setFillHeight(true);
+        grid.getRowConstraints().add(row);
     }
 
     private void addHeaderCell(GridPane grid, String text, int column, double width, String extraStyle) {
