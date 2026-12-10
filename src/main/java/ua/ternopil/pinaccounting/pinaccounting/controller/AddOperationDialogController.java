@@ -1,17 +1,23 @@
 package ua.ternopil.pinaccounting.pinaccounting.controller;
 
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.stage.Stage;
 import ua.ternopil.pinaccounting.pinaccounting.model.Operation;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.List;
 
 public class AddOperationDialogController {
     @FXML private Label dialogTitle;
+    @FXML private Button deleteButton;
     @FXML private Button submitButton;
     @FXML private TextField operationNameField;
     @FXML private ComboBox<String> categoryComboBox;
@@ -21,6 +27,7 @@ public class AddOperationDialogController {
     @FXML private Label errorLabel;
 
     private boolean confirmed;
+    private boolean deleted;
     private Operation operation;
     private Operation editingOperation;
 
@@ -40,11 +47,16 @@ public class AddOperationDialogController {
         if (editingOperation != null) {
             dialogTitle.setText("Редагувати операцію");
             submitButton.setText("Зберегти зміни");
+            deleteButton.setVisible(true);
+            deleteButton.setManaged(true);
             operationNameField.setText(editingOperation.getName());
             categoryComboBox.getEditor().setText(editingOperation.getCategoryName());
             timeSecondsField.setText(Integer.toString(editingOperation.getTimeSeconds()));
             ratePerSecondField.setText(UiFormatters.decimal(editingOperation.getRatePerSecond()));
             updatePreview();
+        } else {
+            deleteButton.setVisible(false);
+            deleteButton.setManaged(false);
         }
     }
 
@@ -106,6 +118,32 @@ public class AddOperationDialogController {
     }
 
     @FXML
+    private void handleDelete() {
+        if (editingOperation == null || !confirmDelete()) return;
+        deleted = true;
+        close();
+    }
+
+    private boolean confirmDelete() {
+        try {
+            FXMLLoader loader = new FXMLLoader(AddOperationDialogController.class.getResource(
+                    "/ua/ternopil/pinaccounting/pinaccounting/operation-delete-dialog.fxml"));
+            Parent dialog = loader.load();
+            OperationDeleteDialogController controller = loader.getController();
+            controller.configure(editingOperation.getName());
+            Stage dialogStage = (Stage) deleteButton.getScene().getWindow();
+            ModalWindow.showAndWait(dialogStage, dialog);
+            return controller.isConfirmed();
+        } catch (IOException exception) {
+            Alert alert = new Alert(Alert.AlertType.ERROR, "Не вдалося відкрити підтвердження видалення.");
+            alert.initOwner(deleteButton.getScene().getWindow());
+            alert.setHeaderText("Помилка");
+            alert.showAndWait();
+            return false;
+        }
+    }
+
+    @FXML
     private void handleCancel() {
         close();
     }
@@ -138,6 +176,10 @@ public class AddOperationDialogController {
 
     public boolean isConfirmed() {
         return confirmed;
+    }
+
+    public boolean isDeleted() {
+        return deleted;
     }
 
     public Operation getOperation() {

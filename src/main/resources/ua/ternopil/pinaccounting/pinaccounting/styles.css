@@ -476,7 +476,8 @@
 
 .modal-actions .primary-button,
 .modal-actions .outline-button,
-.modal-actions .danger-button {
+.modal-actions .danger-button,
+.modal-actions .danger-solid-button {
     -fx-min-height: 44px;
     -fx-pref-height: 44px;
     -fx-font-size: 15px;
@@ -1645,6 +1646,10 @@
 
 .danger-solid-button:hover {
     -fx-background-color: #DC2626;
+}
+
+.danger-solid-button .delete-button-icon {
+    -fx-fill: #FFFFFF;
 }
 
 .category-subtotal-cell {

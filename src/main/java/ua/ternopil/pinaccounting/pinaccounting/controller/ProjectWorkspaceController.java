@@ -356,6 +356,10 @@ public class ProjectWorkspaceController {
             AddOperationDialogController controller = loader.getController();
             controller.configure(project.getCategories(), operationToEdit);
             ModalWindow.showAndWait(owner, dialog);
+            if (controller.isDeleted() && operationToEdit != null) {
+                deleteOperation(operationToEdit);
+                return;
+            }
             if (!controller.isConfirmed()) return;
             Operation operation = controller.getOperation();
             if (operationToEdit == null) project.getOperations().add(operation);
@@ -367,6 +371,34 @@ public class ProjectWorkspaceController {
         } catch (IOException exception) {
             showError("Не вдалося відкрити форму операції", exception);
         }
+    }
+
+    private void deleteOperation(Operation operation) {
+        UUID operationId = operation.getId();
+        List<Operation> previousOperations = new ArrayList<>(project.getOperations());
+        Map<String, WorkAssignment> previousAssignments = new LinkedHashMap<>(project.getAssignments());
+        boolean hadUnsavedChanges = unsavedChanges;
+
+        project.getOperations().removeIf(candidate -> candidate != null
+                && (candidate == operation || (operationId != null && operationId.equals(candidate.getId()))));
+        if (operationId != null) {
+            project.getAssignments().entrySet().removeIf(entry -> {
+                WorkAssignment assignment = entry.getValue();
+                return assignment == null
+                        ? entry.getKey() != null && entry.getKey().startsWith(operationId + "_")
+                        : operationId.equals(assignment.getOperationId());
+            });
+        }
+
+        if (!saveAction.getAsBoolean()) {
+            project.setOperations(previousOperations);
+            project.setAssignments(previousAssignments);
+            unsavedChanges = hadUnsavedChanges;
+            return;
+        }
+
+        unsavedChanges = false;
+        renderTable();
     }
 
     @FXML
