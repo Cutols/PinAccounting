@@ -784,9 +784,9 @@
 .workspace-table-card {
     -fx-background-color: #FFFFFF;
     -fx-background-radius: 12px;
-    -fx-border-color: #E5E7EB;
+    -fx-border-color: #CBD5E1;
     -fx-border-radius: 12px;
-    -fx-border-width: 1px 0 0 1px;
+    -fx-border-width: 1.5px 0 0 1.5px;
     -fx-padding: 0;
     -fx-min-height: 280px;
 }
@@ -821,8 +821,8 @@
 
 .workspace-header-cell {
     -fx-background-color: #FCFCFF;
-    -fx-border-color: transparent #E5E7EB #E5E7EB transparent;
-    -fx-border-width: 0 1px 1px 0;
+    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-width: 0 1.5px 1.5px 0;
     -fx-padding: 8px 6px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 14px;
@@ -844,8 +844,8 @@
 
 .workspace-worker-header-holder {
     -fx-background-color: #FCFCFF;
-    -fx-border-color: transparent #E5E7EB #E5E7EB transparent;
-    -fx-border-width: 0 1px 1px 0;
+    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-width: 0 1.5px 1.5px 0;
     -fx-padding: 0;
     -fx-alignment: CENTER;
     -fx-wrap-text: true;
@@ -925,8 +925,8 @@
 
 .workspace-data-cell {
     -fx-background-color: #FFFFFF;
-    -fx-border-color: transparent #E5E7EB #E5E7EB transparent;
-    -fx-border-width: 0 1px 1px 0;
+    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-width: 0 1.5px 1.5px 0;
     -fx-padding: 8px 12px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 17px;
@@ -944,8 +944,8 @@
 
 .operation-name-cell {
     -fx-background-color: #FFFFFF;
-    -fx-border-color: transparent #E5E7EB #E5E7EB transparent;
-    -fx-border-width: 0 1px 1px 0;
+    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-width: 0 1.5px 1.5px 0;
     -fx-padding: 8px 12px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 16px;
@@ -955,8 +955,8 @@
 
 .category-band {
     -fx-background-color: #EDE9FE;
-    -fx-border-color: transparent transparent #E5E7EB transparent;
-    -fx-border-width: 0 0 1px 0;
+    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-width: 0 1.5px 1.5px 0;
     -fx-padding: 8px 20px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 18px;
@@ -968,8 +968,8 @@
 
 .quantity-cell {
     -fx-background-color: #FFFFFF;
-    -fx-border-color: transparent #E5E7EB #E5E7EB transparent;
-    -fx-border-width: 0 1px 1px 0;
+    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-width: 0 1.5px 1.5px 0;
     -fx-alignment: CENTER;
     -fx-text-fill: #171B2A;
     -fx-font-size: 17px;
@@ -997,8 +997,8 @@
 
 .workspace-right-row {
     -fx-background-color: #F2ECFF;
-    -fx-border-color: transparent #E5E7EB #E5E7EB transparent;
-    -fx-border-width: 0 1px 1px 0;
+    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-width: 0 1.5px 1.5px 0;
     -fx-alignment: CENTER;
     -fx-text-fill: #171B2A;
     -fx-font-size: 17px;
@@ -1012,8 +1012,8 @@
 
 .workspace-empty-cell {
     -fx-background-color: #FFFFFF;
-    -fx-border-color: transparent #E5E7EB #E5E7EB transparent;
-    -fx-border-width: 0 1px 1px 0;
+    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-width: 0 1.5px 1.5px 0;
     -fx-text-fill: #707A98;
     -fx-font-size: 15px;
 }
@@ -1026,8 +1026,8 @@
 .workspace-footer-worker,
 .workspace-footer-total {
     -fx-background-color: #E8DCFF;
-    -fx-border-color: transparent #E5E7EB #E5E7EB transparent;
-    -fx-border-width: 0 1px 1px 0;
+    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-width: 0 1.5px 1.5px 0;
     -fx-padding: 0 18px;
     -fx-text-fill: #171B2A;
     -fx-font-size: 18px;
@@ -1503,8 +1503,8 @@
 
 .category-subtotal-cell {
     -fx-background-color: #F5F3FF;
-    -fx-border-color: transparent #E5E7EB #E5E7EB transparent;
-    -fx-border-width: 0 1px 1px 0;
+    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
+    -fx-border-width: 0 1.5px 1.5px 0;
     -fx-padding: 0 8px;
     -fx-text-fill: #4B5563;
     -fx-font-size: 13px;
