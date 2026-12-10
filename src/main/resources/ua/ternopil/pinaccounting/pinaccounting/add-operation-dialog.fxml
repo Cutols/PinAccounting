@@ -12,9 +12,9 @@
 <?import java.lang.String?>
 
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:id="dialogCard"
       fx:controller="ua.ternopil.pinaccounting.pinaccounting.controller.AddOperationDialogController"
-      spacing="18.0" prefWidth="570.0" maxWidth="620.0" prefHeight="510.0" maxHeight="560.0"
-      >
+      alignment="TOP_LEFT" prefWidth="570.0">
     <styleClass>
         <String fx:value="modal-card" />
         <String fx:value="operation-dialog" />

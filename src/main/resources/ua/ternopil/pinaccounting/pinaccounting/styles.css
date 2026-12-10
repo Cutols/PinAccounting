@@ -1311,7 +1311,7 @@
 }
 
 .operation-dialog {
-    -fx-padding: 28px;
+    -fx-padding: 24px 28px;
     -fx-spacing: 17px;
 }
 

@@ -19,6 +19,8 @@ public class ProjectDialogController {
 
     @FXML
     private void initialize() {
+        dialogCard.setMinHeight(Region.USE_PREF_SIZE);
+        dialogCard.setPrefHeight(Region.USE_COMPUTED_SIZE);
         dialogCard.setMaxWidth(Region.USE_PREF_SIZE);
         dialogCard.setMaxHeight(Region.USE_PREF_SIZE);
     }

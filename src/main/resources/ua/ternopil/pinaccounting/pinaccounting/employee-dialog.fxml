@@ -9,9 +9,9 @@
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:id="dialogCard"
       fx:controller="ua.ternopil.pinaccounting.pinaccounting.controller.EmployeeDialogController"
-      alignment="TOP_LEFT" spacing="16.0" prefWidth="520.0" maxWidth="520.0"
-      prefHeight="470.0" maxHeight="500.0" styleClass="modal-card">
+      alignment="TOP_LEFT" spacing="16.0" prefWidth="520.0" styleClass="modal-card">
     <HBox alignment="CENTER_LEFT" styleClass="modal-heading">
         <Label fx:id="dialogTitle" text="Додати співробітника" styleClass="modal-title" />
         <Region HBox.hgrow="ALWAYS" />

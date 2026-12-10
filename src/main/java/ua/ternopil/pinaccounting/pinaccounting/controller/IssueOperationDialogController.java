@@ -52,7 +52,10 @@ public class IssueOperationDialogController {
 
     @FXML
     private void initialize() {
+        dialogCard.setMinHeight(Region.USE_PREF_SIZE);
+        dialogCard.setPrefHeight(Region.USE_COMPUTED_SIZE);
         dialogCard.setMaxHeight(Region.USE_PREF_SIZE);
+        dialogCard.setMaxWidth(Region.USE_PREF_SIZE);
         quantityField.setTextFormatter(new TextFormatter<String>(change ->
                 change.getControlNewText().matches("\\d*") ? change : null));
         quantityField.textProperty().addListener((observable, previous, current) -> {

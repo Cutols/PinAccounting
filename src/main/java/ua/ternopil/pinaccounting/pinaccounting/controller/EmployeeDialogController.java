@@ -6,6 +6,8 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 import ua.ternopil.pinaccounting.pinaccounting.model.Worker;
 
 import java.util.List;
@@ -22,6 +24,8 @@ public class EmployeeDialogController {
             new PaletteColor("Зелений", "#488A62", "#E6F4E9")
     );
 
+    @FXML
+    private VBox dialogCard;
     @FXML
     private Label dialogTitle;
     @FXML
@@ -46,6 +50,10 @@ public class EmployeeDialogController {
 
     @FXML
     private void initialize() {
+        dialogCard.setMinHeight(Region.USE_PREF_SIZE);
+        dialogCard.setPrefHeight(Region.USE_COMPUTED_SIZE);
+        dialogCard.setMaxHeight(Region.USE_PREF_SIZE);
+        dialogCard.setMaxWidth(Region.USE_PREF_SIZE);
         fullNameField.textProperty().addListener((observable, previous, current) -> {
             updateInitials();
             updateErrorState();

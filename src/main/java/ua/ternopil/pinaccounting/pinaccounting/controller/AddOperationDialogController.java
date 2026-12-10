@@ -8,6 +8,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import ua.ternopil.pinaccounting.pinaccounting.model.Operation;
 
@@ -16,6 +18,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public class AddOperationDialogController {
+    @FXML private VBox dialogCard;
     @FXML private Label dialogTitle;
     @FXML private Button deleteButton;
     @FXML private Button submitButton;
@@ -33,6 +36,10 @@ public class AddOperationDialogController {
 
     @FXML
     private void initialize() {
+        dialogCard.setMinHeight(Region.USE_PREF_SIZE);
+        dialogCard.setPrefHeight(Region.USE_COMPUTED_SIZE);
+        dialogCard.setMaxHeight(Region.USE_PREF_SIZE);
+        dialogCard.setMaxWidth(Region.USE_PREF_SIZE);
         categoryComboBox.setEditable(true);
         timeSecondsField.textProperty().addListener((observable, previous, current) -> updatePreview());
         ratePerSecondField.textProperty().addListener((observable, previous, current) -> updatePreview());

@@ -1,5 +1,6 @@
 package ua.ternopil.pinaccounting.pinaccounting.controller;
 
+import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
@@ -23,6 +24,7 @@ final class ModalWindow {
         modal.setResizable(false);
 
         StackPane backdrop = new StackPane(content);
+        StackPane.setAlignment(content, Pos.CENTER);
         backdrop.getStyleClass().add("modal-backdrop");
         ZoomPane zoomRoot = new ZoomPane(backdrop);
         zoomRoot.setStyle("-fx-background-color: transparent;");
