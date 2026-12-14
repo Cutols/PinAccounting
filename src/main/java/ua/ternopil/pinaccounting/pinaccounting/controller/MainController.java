@@ -23,6 +23,7 @@ import ua.ternopil.pinaccounting.pinaccounting.model.WorkAssignment;
 import ua.ternopil.pinaccounting.pinaccounting.model.Worker;
 import ua.ternopil.pinaccounting.pinaccounting.service.PayrollCalculatorService;
 import ua.ternopil.pinaccounting.pinaccounting.service.StorageService;
+import ua.ternopil.pinaccounting.pinaccounting.service.UpdateService;
 import ua.ternopil.pinaccounting.pinaccounting.ui.ZoomPane;
 
 import java.io.IOException;
@@ -37,6 +38,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -58,14 +60,20 @@ public class MainController {
     private double zoomScale = 1.0;
     private PayrollData data;
     private StorageService storageService;
+    private UpdateService updateService;
     private ProjectWorkspaceController activeWorkspace;
     private boolean closeApproved;
     private final PayrollCalculatorService calculator = new PayrollCalculatorService();
 
     public void configure(Stage stage, PayrollData data, StorageService storageService) {
+        configure(stage, data, storageService, new UpdateService(this::prepareForUpdaterRestart));
+    }
+
+    public void configure(Stage stage, PayrollData data, StorageService storageService, UpdateService updateService) {
         this.stage = stage;
         this.data = data;
         this.storageService = storageService;
+        this.updateService = updateService;
         this.zoomPane = (ZoomPane) stage.getScene().getRoot();
         contentHost.setAlignment(Pos.TOP_LEFT);
         contentHost.setMinSize(0, 0);
@@ -171,13 +179,23 @@ public class MainController {
             FXMLLoader loader = loadScreen("home-view.fxml");
             HomeController controller = loader.getController();
             controller.configure(data, calculator, this::createProject, this::openProject,
-                    this::duplicateProject, this::deleteProject);
+                    this::duplicateProject, this::deleteProject, this::checkForUpdatesManual);
             setActiveScreen((Parent) loader.getRoot());
             if (zoomPane != null) zoomPane.refreshRenderingHints();
             setActiveNavigation(homeNavButton);
         } catch (Exception exception) {
             showScreenError("Не вдалося відкрити головну сторінку", exception);
         }
+    }
+
+    private void checkForUpdatesManual(Consumer<UpdateService.CheckResult> onComplete) {
+        if (updateService == null) return;
+        updateService.checkForUpdatesAsync(result -> {
+            if (result.status() == UpdateService.CheckStatus.UPDATE_AVAILABLE && result.release() != null) {
+                updateService.showUpdateDialog(stage, result.release());
+            }
+            if (onComplete != null) onComplete.accept(result);
+        });
     }
 
     private void showEmployees() {

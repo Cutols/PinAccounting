@@ -76,7 +76,8 @@
                   VBox.vgrow="NEVER" />
             <ListView fx:id="tableBody" minWidth="0" focusTraversable="false"
                       styleClass="workspace-vertical-scroll" VBox.vgrow="ALWAYS" />
-            <HBox fx:id="horizontalTrack" styleClass="workspace-horizontal-scroll" visible="false">
+            <HBox fx:id="horizontalTrack" alignment="CENTER_LEFT" spacing="0.0"
+                  styleClass="workspace-horizontal-scroll" visible="false">
                 <Region fx:id="trackIndent" />
                 <ScrollBar fx:id="horizontalBar" max="1" orientation="HORIZONTAL" />
             </HBox>

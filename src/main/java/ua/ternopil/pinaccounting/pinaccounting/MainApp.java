@@ -57,9 +57,9 @@ public class MainApp extends Application {
         stage.maximizedProperty().addListener((observable, wasMaximized, isMaximized) -> {
             if (!isMaximized) Platform.runLater(() -> fitRestoredWindow(stage));
         });
-        controller.configure(stage, data, storageService);
-        stage.show();
         UpdateService updateService = new UpdateService(controller::prepareForUpdaterRestart);
+        controller.configure(stage, data, storageService, updateService);
+        stage.show();
         updateService.checkForUpdatesAsync(stage);
     }
 

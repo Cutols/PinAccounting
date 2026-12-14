@@ -1,5 +1,6 @@
 package ua.ternopil.pinaccounting.pinaccounting.controller;
 
+import javafx.animation.PauseTransition;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -15,9 +16,11 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.SVGPath;
+import javafx.util.Duration;
 import ua.ternopil.pinaccounting.pinaccounting.model.PayrollData;
 import ua.ternopil.pinaccounting.pinaccounting.model.Project;
 import ua.ternopil.pinaccounting.pinaccounting.service.PayrollCalculatorService;
+import ua.ternopil.pinaccounting.pinaccounting.service.UpdateService;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -41,6 +44,12 @@ public class HomeController {
     private Button createProjectButton;
     @FXML
     private Button emptyCreateButton;
+    @FXML
+    private Label versionLabel;
+    @FXML
+    private Label updateStatusLabel;
+    @FXML
+    private Button checkUpdatesButton;
 
     private PayrollData data;
     private PayrollCalculatorService calculator;
@@ -48,27 +57,76 @@ public class HomeController {
     private Consumer<Project> openProjectAction;
     private Consumer<Project> duplicateProjectAction;
     private Consumer<Project> deleteProjectAction;
+    private Consumer<Consumer<UpdateService.CheckResult>> checkUpdatesAction;
+    private PauseTransition statusHideDelay;
 
     @FXML
     private void initialize() {
         projectNameHeading.setMaxWidth(Double.MAX_VALUE);
+        versionLabel.setText("v" + UpdateService.CURRENT_VERSION);
     }
 
     public void configure(PayrollData data, PayrollCalculatorService calculator,
                           Runnable createProjectAction, Consumer<Project> openProjectAction,
                           Consumer<Project> duplicateProjectAction, Consumer<Project> deleteProjectAction) {
+        configure(data, calculator, createProjectAction, openProjectAction,
+                duplicateProjectAction, deleteProjectAction, null);
+    }
+
+    public void configure(PayrollData data, PayrollCalculatorService calculator,
+                          Runnable createProjectAction, Consumer<Project> openProjectAction,
+                          Consumer<Project> duplicateProjectAction, Consumer<Project> deleteProjectAction,
+                          Consumer<Consumer<UpdateService.CheckResult>> checkUpdatesAction) {
         this.data = data;
         this.calculator = calculator;
         this.createProjectAction = createProjectAction;
         this.openProjectAction = openProjectAction;
         this.duplicateProjectAction = duplicateProjectAction;
         this.deleteProjectAction = deleteProjectAction;
+        this.checkUpdatesAction = checkUpdatesAction;
         renderProjects();
     }
 
     @FXML
     private void handleCreateProject() {
         createProjectAction.run();
+    }
+
+    @FXML
+    private void handleCheckUpdates() {
+        if (checkUpdatesAction == null || checkUpdatesButton.isDisabled()) return;
+        if (statusHideDelay != null) statusHideDelay.stop();
+        updateStatusLabel.setVisible(false);
+        updateStatusLabel.setManaged(false);
+        checkUpdatesButton.setDisable(true);
+        checkUpdatesButton.setText("Перевірка…");
+        checkUpdatesAction.accept(result -> {
+            checkUpdatesButton.setDisable(false);
+            checkUpdatesButton.setText("Оновити");
+            if (result == null) return;
+            switch (result.status()) {
+                case UPDATE_AVAILABLE -> {
+                    // Update dialog opens from MainController.
+                }
+                case UP_TO_DATE -> showUpdateStatus("Актуальна версія", false);
+                case FAILED -> showUpdateStatus("Не вдалося перевірити", true);
+            }
+        });
+    }
+
+    private void showUpdateStatus(String text, boolean error) {
+        updateStatusLabel.getStyleClass().removeAll("home-update-status-ok", "home-update-status-error");
+        updateStatusLabel.getStyleClass().add(error ? "home-update-status-error" : "home-update-status-ok");
+        updateStatusLabel.setText(text);
+        updateStatusLabel.setVisible(true);
+        updateStatusLabel.setManaged(true);
+        if (statusHideDelay != null) statusHideDelay.stop();
+        statusHideDelay = new PauseTransition(Duration.seconds(3.5));
+        statusHideDelay.setOnFinished(event -> {
+            updateStatusLabel.setVisible(false);
+            updateStatusLabel.setManaged(false);
+        });
+        statusHideDelay.playFromStart();
     }
 
     private void renderProjects() {

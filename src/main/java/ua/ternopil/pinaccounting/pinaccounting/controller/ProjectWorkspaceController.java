@@ -25,10 +25,13 @@ import javafx.scene.control.ScrollBar;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
+import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.Border;
@@ -145,6 +148,13 @@ public class ProjectWorkspaceController {
     private boolean widthUpdatePending;
     private boolean perWorkerMode;
     private double uiScale = 1.0;
+    private double panStartX;
+    private double panStartY;
+    private double panLastY;
+    private double panStartHvalue;
+    private boolean panCandidate;
+    private boolean isPanning;
+    private boolean suppressNextClick;
 
     @FXML
     private void initialize() {
@@ -168,15 +178,7 @@ public class ProjectWorkspaceController {
         horizontalBar.minWidthProperty().bind(workerViewportWidth);
         horizontalBar.prefWidthProperty().bind(workerViewportWidth);
         horizontalBar.maxWidthProperty().bind(workerViewportWidth);
-        tableBody.addEventFilter(ScrollEvent.SCROLL, e -> {
-            double dx = e.getDeltaX();
-            if (dx == 0 && e.isShiftDown()) dx = e.getDeltaY();
-            if (dx != 0 && !e.isControlDown() && horizontalTrack.isVisible()) {
-                horizontalBar.setValue(Math.clamp(horizontalBar.getValue() - dx /
-                        Math.max(1, workerContentWidth - horizontalBar.getWidth()), 0, 1));
-                e.consume();
-            }
-        });
+        installTableNavigationHandlers();
         tableBody.setMinHeight(0);
         VBox.setVgrow(tableCard, Priority.ALWAYS);
         allowWidthCompression(tableCard);
@@ -198,6 +200,109 @@ public class ProjectWorkspaceController {
         tableCard.widthProperty().addListener(obs -> scheduleWidthUpdate());
         tableCard.insetsProperty().addListener(obs -> scheduleWidthUpdate());
         verticalBarWidth.addListener(obs -> scheduleWidthUpdate());
+    }
+
+    private void installTableNavigationHandlers() {
+        tableCard.addEventFilter(ScrollEvent.SCROLL, event -> {
+            if (event.isControlDown()) return;
+            double dx = event.getDeltaX();
+            boolean shiftWheel = event.isShiftDown() && event.getDeltaY() != 0;
+            if (dx == 0 && shiftWheel) dx = event.getDeltaY();
+            if (dx != 0 && horizontalScrollMaxOffset() > 0.5) {
+                scrollHorizontallyByPixels(dx);
+                if (isInsideHeaderOrFooterScroll(event.getTarget())
+                        || shiftWheel
+                        || Math.abs(event.getDeltaY()) < 0.01) {
+                    event.consume();
+                }
+            }
+        });
+
+        tableBody.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
+            if (event.getButton() != MouseButton.PRIMARY || isInsideInteractiveControl(event.getTarget())) {
+                panCandidate = false;
+                return;
+            }
+            panCandidate = true;
+            isPanning = false;
+            suppressNextClick = false;
+            panStartX = event.getSceneX();
+            panStartY = event.getSceneY();
+            panLastY = panStartY;
+            panStartHvalue = horizontalBar.getValue();
+        });
+
+        tableBody.addEventFilter(MouseEvent.MOUSE_DRAGGED, event -> {
+            if (!panCandidate) return;
+            double dx = event.getSceneX() - panStartX;
+            double dy = event.getSceneY() - panStartY;
+            if (!isPanning) {
+                if (Math.hypot(dx, dy) <= 4.0) return;
+                isPanning = true;
+                if (!tableBody.getStyleClass().contains("table-panning")) {
+                    tableBody.getStyleClass().add("table-panning");
+                }
+            }
+            double maxOffset = horizontalScrollMaxOffset();
+            if (maxOffset > 0.5) {
+                horizontalBar.setValue(Math.clamp(panStartHvalue - dx / maxOffset, 0.0, 1.0));
+            }
+            double stepY = event.getSceneY() - panLastY;
+            panLastY = event.getSceneY();
+            if (Math.abs(stepY) > 0 && tableBody.lookup(".virtual-flow") instanceof VirtualFlow<?> flow) {
+                flow.scrollPixels(-stepY);
+            }
+            event.consume();
+        });
+
+        tableBody.addEventFilter(MouseEvent.MOUSE_RELEASED, event -> {
+            if (!panCandidate) return;
+            panCandidate = false;
+            tableBody.getStyleClass().remove("table-panning");
+            if (isPanning) {
+                isPanning = false;
+                suppressNextClick = true;
+                event.consume();
+            }
+        });
+
+        tableBody.addEventFilter(MouseEvent.MOUSE_CLICKED, event -> {
+            if (suppressNextClick) {
+                suppressNextClick = false;
+                event.consume();
+            }
+        });
+    }
+
+    private double horizontalScrollMaxOffset() {
+        double viewport = workerViewportWidth.get() > 0 ? workerViewportWidth.get() : horizontalBar.getWidth();
+        return Math.max(0, workerContentWidth - viewport);
+    }
+
+    private void scrollHorizontallyByPixels(double deltaPixels) {
+        double maxOffset = horizontalScrollMaxOffset();
+        if (maxOffset <= 0.5) return;
+        horizontalBar.setValue(Math.clamp(horizontalBar.getValue() - deltaPixels / maxOffset, 0.0, 1.0));
+    }
+
+    private boolean isInsideInteractiveControl(Object target) {
+        if (!(target instanceof Node node)) return false;
+        Node current = node;
+        while (current != null && current != tableBody) {
+            if (current instanceof ScrollBar || current instanceof TextInputControl) return true;
+            current = current.getParent();
+        }
+        return false;
+    }
+
+    private boolean isInsideHeaderOrFooterScroll(Object target) {
+        if (!(target instanceof Node node)) return false;
+        Node current = node;
+        while (current != null && current != tableCard) {
+            if (current == headerWorkerScroll || current == footerWorkerScroll) return true;
+            current = current.getParent();
+        }
+        return false;
     }
 
     private double availableInnerWidth() {
@@ -553,10 +658,16 @@ public class ProjectWorkspaceController {
         setFixedWidth(trackIndent, leftWidth + tableCard.snapSizeX(GRID_LINE_WIDTH));
         double viewport = Math.max(0, lastAvailableWidth - leftWidth - rightColumnWidth
                 - 2 * tableCard.snapSizeX(GRID_LINE_WIDTH));
-        horizontalTrack.setVisible(workerContentWidth - viewport > 0.5);
-        horizontalBar.setVisibleAmount(viewport / Math.max(1, workerContentWidth - viewport));
-        horizontalBar.setUnitIncrement(scaled(32) / Math.max(1, workerContentWidth - viewport));
-        horizontalBar.setBlockIncrement(horizontalBar.getVisibleAmount());
+        double overflow = workerContentWidth - viewport;
+        boolean canScrollHorizontally = overflow > 0.5;
+        horizontalTrack.setVisible(canScrollHorizontally);
+        if (!canScrollHorizontally) {
+            horizontalBar.setValue(0);
+        }
+        double scrollable = Math.max(1, overflow);
+        horizontalBar.setVisibleAmount(Math.clamp(viewport / Math.max(1, workerContentWidth), 0.08, 1.0));
+        horizontalBar.setUnitIncrement(scaled(32) / scrollable);
+        horizontalBar.setBlockIncrement(Math.clamp(viewport / scrollable, 0.1, 1.0));
         synchronizeHeaderHeights(leftHeader, centerHeader, rightHeader);
         if (!tableBody.getItems().equals(rows)) tableBody.getItems().setAll(rows);
         for (WorkspaceCell cell : List.copyOf(liveCells)) {

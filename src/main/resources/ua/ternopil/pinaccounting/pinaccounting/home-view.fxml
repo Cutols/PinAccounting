@@ -5,14 +5,21 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.SVGPath?>
+<?import java.lang.String?>
 
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="ua.ternopil.pinaccounting.pinaccounting.controller.HomeController"
-      styleClass="page-content" spacing="22.0">
+      spacing="22.0">
+    <styleClass>
+        <String fx:value="page-content" />
+        <String fx:value="home-page-content" />
+    </styleClass>
     <HBox alignment="CENTER_LEFT" styleClass="page-heading-row">
         <Label text="Головна" styleClass="page-title" />
         <Region HBox.hgrow="ALWAYS" />
@@ -48,4 +55,20 @@
             </VBox>
         </StackPane>
     </VBox>
+
+    <HBox alignment="CENTER_RIGHT" spacing="10.0" styleClass="home-footer-bar">
+        <Label fx:id="updateStatusLabel" visible="false" managed="false" styleClass="home-update-status" />
+        <Label fx:id="versionLabel" styleClass="home-version-badge" />
+        <Button fx:id="checkUpdatesButton" text="Оновити" onAction="#handleCheckUpdates"
+                graphicTextGap="6.0" styleClass="home-update-button">
+            <graphic>
+                <StackPane minWidth="14.0" prefWidth="14.0" maxWidth="14.0"
+                           minHeight="14.0" prefHeight="14.0" maxHeight="14.0">
+                    <SVGPath content="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"
+                             scaleX="0.72" scaleY="0.72" styleClass="home-update-icon" />
+                </StackPane>
+            </graphic>
+            <tooltip><Tooltip text="Перевірити наявність оновлень" /></tooltip>
+        </Button>
+    </HBox>
 </VBox>

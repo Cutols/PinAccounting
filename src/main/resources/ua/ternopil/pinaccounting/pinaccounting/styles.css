@@ -152,6 +152,72 @@
     -fx-spacing: 22px;
 }
 
+.home-page-content {
+    -fx-padding: 40px 28px 16px 28px;
+    -fx-spacing: 16px;
+}
+
+.home-footer-bar {
+    -fx-padding: 0;
+}
+
+.home-version-badge {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 8px;
+    -fx-border-color: #E5E7EB;
+    -fx-border-radius: 8px;
+    -fx-border-width: 1px;
+    -fx-padding: 0 11px;
+    -fx-min-height: 34px;
+    -fx-pref-height: 34px;
+    -fx-alignment: CENTER;
+    -fx-text-fill: #6D7690;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+}
+
+.home-update-button {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 8px;
+    -fx-border-color: #D8B4FE;
+    -fx-border-radius: 8px;
+    -fx-border-width: 1.5px;
+    -fx-padding: 0 14px;
+    -fx-min-height: 34px;
+    -fx-pref-height: 34px;
+    -fx-text-fill: #7B16F5;
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-cursor: hand;
+}
+
+.home-update-button:hover {
+    -fx-background-color: #F5F0FF;
+}
+
+.home-update-button:disabled {
+    -fx-opacity: 0.7;
+    -fx-cursor: default;
+}
+
+.home-update-icon {
+    -fx-fill: #7B16F5;
+}
+
+.home-update-status {
+    -fx-text-fill: #6D7690;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+}
+
+.home-update-status-ok {
+    -fx-text-fill: #15803D;
+}
+
+.home-update-status-error {
+    -fx-text-fill: #B42318;
+}
+
 .page-heading-row {
     -fx-spacing: 20px;
     -fx-min-height: 60px;
@@ -1000,9 +1066,9 @@
 }
 
 .workspace-horizontal-scroll .scroll-bar:horizontal {
-    -fx-min-height: 9px;
-    -fx-pref-height: 9px;
-    -fx-max-height: 9px;
+    -fx-min-height: 11px;
+    -fx-pref-height: 11px;
+    -fx-max-height: 11px;
 }
 
 .workspace-vertical-scroll .scroll-bar:vertical {
@@ -1014,17 +1080,26 @@
 .workspace-horizontal-scroll .scroll-bar:horizontal .track,
 .workspace-vertical-scroll .scroll-bar:vertical .track {
     -fx-background-color: #F8FAFC;
-    -fx-background-radius: 5px;
+    -fx-background-radius: 6px;
     -fx-background-insets: 1px;
 }
 
-.workspace-horizontal-scroll .scroll-bar:horizontal .thumb,
+.workspace-horizontal-scroll .scroll-bar:horizontal .thumb {
+    -fx-background-color: #94A3B8;
+    -fx-background-radius: 6px;
+    -fx-background-insets: 1px;
+}
+
+.workspace-horizontal-scroll .scroll-bar:horizontal .thumb:hover,
+.workspace-horizontal-scroll .scroll-bar:horizontal .thumb:pressed {
+    -fx-background-color: #64748B;
+}
+
 .workspace-vertical-scroll .scroll-bar:vertical .thumb {
     -fx-background-color: #CBD5E1;
     -fx-background-radius: 5px;
 }
 
-.workspace-horizontal-scroll .scroll-bar:horizontal .thumb:hover,
 .workspace-vertical-scroll .scroll-bar:vertical .thumb:hover {
     -fx-background-color: #94A3B8;
 }
@@ -1055,6 +1130,17 @@
 
 .workspace-vertical-scroll .corner {
     -fx-background-color: transparent;
+}
+
+.workspace-vertical-scroll.table-panning,
+.workspace-vertical-scroll.table-panning .workspace-data-cell,
+.workspace-vertical-scroll.table-panning .operation-name-cell,
+.workspace-vertical-scroll.table-panning .category-band,
+.workspace-vertical-scroll.table-panning .quantity-cell,
+.workspace-vertical-scroll.table-panning .workspace-right-row,
+.workspace-vertical-scroll.table-panning .category-subtotal-cell,
+.workspace-vertical-scroll.table-panning .workspace-empty-cell {
+    -fx-cursor: closed-hand;
 }
 
 .workspace-center-row {
