@@ -645,7 +645,7 @@ public class ProjectWorkspaceController {
         setComputedHeight(tableHeader, scaled(TABLE_HEADER_HEIGHT));
         ScrollPane centerFooter = makeFooterWorkerScroll(visibleWorkers);
         matchViewportWidth(centerFooter, centerHeader);
-        tableFooter.getChildren().setAll(createFooterLabel(leftWidth), tableGridDivider(),
+        tableFooter.getChildren().setAll(createFooterLabel(leftColumns), tableGridDivider(),
                 centerFooter, tableGridDivider(), createFooterTotal(), tableGutter("workspace-footer-gutter"));
         setComputedHeight(tableFooter, scaled(TABLE_FOOTER_HEIGHT));
         headerWorkerScroll = centerHeader;
@@ -1174,14 +1174,34 @@ public class ProjectWorkspaceController {
         return wrapper;
     }
 
-    private HBox createFooterLabel(double width) {
-        Label label = tableCell("Нараховано, ₴", "workspace-footer-label left-section-edge-cell "
-                + "table-bottom-edge-cell", width, scaled(TABLE_FOOTER_HEIGHT));
-        HBox wrapper = new HBox(label);
+    private HBox createFooterLabel(Map<String, Double> columns) {
+        double labelWidth = columns.get("operation") + columns.get("time") + columns.get("rate");
+        double priceWidth = columns.get("price");
+        Label label = tableCell("Нараховано, ₴", "workspace-footer-label table-bottom-edge-cell",
+                labelWidth, scaled(TABLE_FOOTER_HEIGHT));
+        label.setAlignment(Pos.CENTER_LEFT);
+        BigDecimal totalUnitPrice = projectUnitPriceTotal();
+        Label unitPriceTotal = tableCell(UiFormatters.money(totalUnitPrice),
+                "workspace-footer-unit-price left-section-edge-cell table-bottom-edge-cell",
+                priceWidth, scaled(TABLE_FOOTER_HEIGHT));
+        unitPriceTotal.setTooltip(new Tooltip("Сума розцінок усіх операцій проєкту: "
+                + UiFormatters.money(totalUnitPrice)));
+        HBox wrapper = new HBox(0, label, unitPriceTotal);
         configureHorizontalSection(wrapper);
-        setFixedWidth(wrapper, width);
+        setFixedWidth(wrapper, leftWidth);
         setFixedHeight(wrapper, scaled(TABLE_FOOTER_HEIGHT));
         return wrapper;
+    }
+
+    private BigDecimal projectUnitPriceTotal() {
+        if (project == null || project.getOperations() == null) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        return project.getOperations().stream()
+                .filter(Objects::nonNull)
+                .map(calculator::calculateUnitPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
     }
 
     private BigDecimal workerTotal(UUID id) {

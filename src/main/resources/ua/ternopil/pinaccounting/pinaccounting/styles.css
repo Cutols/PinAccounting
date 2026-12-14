@@ -970,6 +970,7 @@
 .workspace-empty-cell,
 .category-subtotal-cell,
 .workspace-footer-label,
+.workspace-footer-unit-price,
 .workspace-footer-worker,
 .workspace-footer-total {
     -fx-background-insets: 0;
@@ -1255,6 +1256,7 @@
 }
 
 .workspace-footer-label,
+.workspace-footer-unit-price,
 .workspace-footer-worker,
 .workspace-footer-total {
     -fx-background-color: #EDE9FE;
@@ -1269,6 +1271,15 @@
 
 .workspace-footer-label {
     -fx-alignment: CENTER_LEFT;
+    -fx-text-fill: #111827;
+}
+
+.workspace-footer-unit-price {
+    -fx-padding: 0 8px;
+    -fx-alignment: CENTER;
+    -fx-text-fill: #6B12D9;
+    -fx-font-size: 16px;
+    -fx-font-weight: 700;
 }
 
 .workspace-footer-worker,
