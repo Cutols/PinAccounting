@@ -8,6 +8,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextFormatter;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -15,6 +16,7 @@ import ua.ternopil.pinaccounting.pinaccounting.model.Operation;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 public class AddOperationDialogController {
@@ -41,6 +43,10 @@ public class AddOperationDialogController {
         dialogCard.setMaxHeight(Region.USE_PREF_SIZE);
         dialogCard.setMaxWidth(Region.USE_PREF_SIZE);
         categoryComboBox.setEditable(true);
+        timeSecondsField.setTextFormatter(new TextFormatter<String>(change ->
+                change.getControlNewText().matches("\\d*") ? change : null));
+        ratePerSecondField.setTextFormatter(new TextFormatter<String>(change ->
+                change.getControlNewText().matches("\\d*([.,]\\d{0,3})?") ? change : null));
         timeSecondsField.textProperty().addListener((observable, previous, current) -> updatePreview());
         ratePerSecondField.textProperty().addListener((observable, previous, current) -> updatePreview());
         operationNameField.textProperty().addListener((observable, previous, current) -> clearError());
@@ -59,7 +65,7 @@ public class AddOperationDialogController {
             operationNameField.setText(editingOperation.getName());
             categoryComboBox.getEditor().setText(editingOperation.getCategoryName());
             timeSecondsField.setText(Integer.toString(editingOperation.getTimeSeconds()));
-            ratePerSecondField.setText(UiFormatters.decimal(editingOperation.getRatePerSecond()));
+            ratePerSecondField.setText(UiFormatters.editableDecimal(editingOperation.getRatePerSecond()));
             updatePreview();
         } else {
             deleteButton.setVisible(false);
@@ -72,7 +78,8 @@ public class AddOperationDialogController {
             long seconds = Long.parseLong(timeSecondsField.getText().trim());
             BigDecimal rate = parseDecimal(ratePerSecondField.getText());
             if (seconds < 0 || rate.signum() < 0) throw new NumberFormatException();
-            BigDecimal price = BigDecimal.valueOf(seconds).multiply(rate).setScale(2, java.math.RoundingMode.HALF_UP);
+            BigDecimal price = BigDecimal.valueOf(seconds).multiply(rate)
+                    .setScale(UiFormatters.MONEY_SCALE, RoundingMode.HALF_UP);
             unitPricePreview.setText(UiFormatters.decimal(price) + " ₴/шт.");
         } catch (RuntimeException exception) {
             unitPricePreview.setText("— ₴/шт.");
@@ -112,12 +119,12 @@ public class AddOperationDialogController {
         }
         if (editingOperation == null) {
             operation = new Operation(name, category, (int) seconds);
-            operation.setRatePerSecond(rate);
+            operation.setRatePerSecond(normalizedRate(rate));
         } else {
             editingOperation.setName(name);
             editingOperation.setCategoryName(category);
             editingOperation.setTimeSeconds((int) seconds);
-            editingOperation.setRatePerSecond(rate);
+            editingOperation.setRatePerSecond(normalizedRate(rate));
             operation = editingOperation;
         }
         confirmed = true;
@@ -175,6 +182,11 @@ public class AddOperationDialogController {
     private static BigDecimal parseDecimal(String value) {
         String normalized = value(value).replace(" ", "").replace(',', '.');
         return new BigDecimal(normalized);
+    }
+
+    private static BigDecimal normalizedRate(BigDecimal rate) {
+        BigDecimal scaled = rate.setScale(UiFormatters.MONEY_SCALE, RoundingMode.HALF_UP).stripTrailingZeros();
+        return scaled.scale() < 0 ? scaled.setScale(0) : scaled;
     }
 
     private void close() {

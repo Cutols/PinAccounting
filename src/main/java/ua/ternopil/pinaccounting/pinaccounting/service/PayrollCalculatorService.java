@@ -11,7 +11,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 public class PayrollCalculatorService {
-    private static final int MONEY_SCALE = 2;
+    private static final int MONEY_SCALE = 3;
     private static final RoundingMode ROUNDING_MODE = RoundingMode.HALF_UP;
 
     public BigDecimal calculateUnitPrice(Operation operation) {

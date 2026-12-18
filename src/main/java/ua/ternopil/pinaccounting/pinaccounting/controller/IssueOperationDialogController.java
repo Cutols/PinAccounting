@@ -251,14 +251,14 @@ public class IssueOperationDialogController {
         BigDecimal totalUnitPrice = selected.stream()
                 .map(calculator::calculateUnitPrice)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(2, RoundingMode.HALF_UP);
+                .setScale(UiFormatters.MONEY_SCALE, RoundingMode.HALF_UP);
         unitPricePreview.setText(UiFormatters.decimal(totalUnitPrice) + " ₴/шт.");
         Long quantity = parsedQuantity();
         if (quantity == null) {
             totalPayPreview.setText("— ₴");
         } else {
             BigDecimal total = totalUnitPrice.multiply(BigDecimal.valueOf(quantity))
-                    .setScale(2, RoundingMode.HALF_UP);
+                    .setScale(UiFormatters.MONEY_SCALE, RoundingMode.HALF_UP);
             totalPayPreview.setText(UiFormatters.money(total));
         }
         updateSubmitButton(selected.size());

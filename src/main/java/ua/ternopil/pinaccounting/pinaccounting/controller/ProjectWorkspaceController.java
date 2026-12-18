@@ -582,8 +582,8 @@ public class ProjectWorkspaceController {
         double fullWidth = lastAvailableWidth + verticalBarWidth.get();
         double colOpWidth = tableCard.snapSizeX(Math.clamp(Math.round(fullWidth * 0.235 * uiScale), scaled(220), scaled(355)));
         double colNormWidth = tableCard.snapSizeX(Math.clamp(Math.round(fullWidth * 0.12 * uiScale), scaled(120), scaled(145)));
-        double colRateWidth = tableCard.snapSizeX(Math.clamp(Math.round(fullWidth * 0.095 * uiScale), scaled(100), scaled(132)));
-        rightColumnWidth = tableCard.snapSizeX(fullWidth < scaled(900) ? scaled(128) : scaled(148));
+        double colRateWidth = tableCard.snapSizeX(Math.clamp(Math.round(fullWidth * 0.105 * uiScale), scaled(116), scaled(152)));
+        rightColumnWidth = tableCard.snapSizeX(fullWidth < scaled(900) ? scaled(142) : scaled(160));
         int count = Math.max(1, visibleWorkers.size());
         double workerBase = tableCard.snapSizeX(scaled(WORKER_COLUMN_WIDTH));
         double fixedWidth = 2 * colNormWidth + colRateWidth + rightColumnWidth + 2 * tableCard.snapSizeX(GRID_LINE_WIDTH);
@@ -1096,7 +1096,8 @@ public class ProjectWorkspaceController {
 
     private BigDecimal categoryUnitPriceTotal(List<Operation> operations) {
         return operations.stream().map(calculator::calculateUnitPrice)
-                .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(UiFormatters.MONEY_SCALE, RoundingMode.HALF_UP);
     }
 
     private void beginQuantityEdit(Label cell, Operation operation, Worker worker, long current) {
@@ -1181,11 +1182,12 @@ public class ProjectWorkspaceController {
                 labelWidth, scaled(TABLE_FOOTER_HEIGHT));
         label.setAlignment(Pos.CENTER_LEFT);
         BigDecimal totalUnitPrice = projectUnitPriceTotal();
-        Label unitPriceTotal = tableCell(UiFormatters.money(totalUnitPrice),
+        String formattedTotalUnitPrice = UiFormatters.decimal(totalUnitPrice) + " ₴";
+        Label unitPriceTotal = tableCell(formattedTotalUnitPrice,
                 "workspace-footer-unit-price left-section-edge-cell table-bottom-edge-cell",
                 priceWidth, scaled(TABLE_FOOTER_HEIGHT));
         unitPriceTotal.setTooltip(new Tooltip("Сума розцінок усіх операцій проєкту: "
-                + UiFormatters.money(totalUnitPrice)));
+                + formattedTotalUnitPrice));
         HBox wrapper = new HBox(0, label, unitPriceTotal);
         configureHorizontalSection(wrapper);
         setFixedWidth(wrapper, leftWidth);
@@ -1195,13 +1197,13 @@ public class ProjectWorkspaceController {
 
     private BigDecimal projectUnitPriceTotal() {
         if (project == null || project.getOperations() == null) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            return BigDecimal.ZERO.setScale(UiFormatters.MONEY_SCALE, RoundingMode.HALF_UP);
         }
         return project.getOperations().stream()
                 .filter(Objects::nonNull)
                 .map(calculator::calculateUnitPrice)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(2, RoundingMode.HALF_UP);
+                .setScale(UiFormatters.MONEY_SCALE, RoundingMode.HALF_UP);
     }
 
     private BigDecimal workerTotal(UUID id) {

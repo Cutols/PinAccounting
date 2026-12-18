@@ -5,6 +5,7 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import ua.ternopil.pinaccounting.pinaccounting.controller.UiFormatters;
 import ua.ternopil.pinaccounting.pinaccounting.model.Operation;
 import ua.ternopil.pinaccounting.pinaccounting.model.Project;
 import ua.ternopil.pinaccounting.pinaccounting.model.WorkAssignment;
@@ -145,21 +146,15 @@ public class ProjectReportService {
     }
 
     private static String money(BigDecimal value) {
-        return decimal(value) + " ₴";
+        return UiFormatters.money(value);
+    }
+
+    private static String unitPriceMoney(BigDecimal value) {
+        return UiFormatters.decimal(value) + " ₴";
     }
 
     private static String safe(String value) {
         return value == null || value.isBlank() ? "—" : value.strip();
-    }
-
-    private static String decimal(BigDecimal value) {
-        DecimalFormatSymbols symbols = DecimalFormatSymbols.getInstance(UKRAINIAN);
-        symbols.setGroupingSeparator(' ');
-        symbols.setDecimalSeparator(',');
-        DecimalFormat format = new DecimalFormat("#,##0.00", symbols);
-        format.setRoundingMode(RoundingMode.HALF_UP);
-        format.setGroupingUsed(true);
-        return format.format(value == null ? BigDecimal.ZERO : value.setScale(2, RoundingMode.HALF_UP));
     }
 
     private static String quantity(long value) {
@@ -219,7 +214,7 @@ public class ProjectReportService {
                 30, 145, 120, 90, CONTENT_WIDTH - 385
         };
         private static final float[] DETAIL_COLUMNS = {
-                120, 57, 67, 145, 54, CONTENT_WIDTH - 443
+                115, 53, 74, 140, 50, CONTENT_WIDTH - 432
         };
 
         private final PDDocument document;
@@ -434,12 +429,12 @@ public class ProjectReportService {
             if (performers.isEmpty()) performers.add("Не виконано");
 
             List<String> time = List.of(quantity(operation.getTimeSeconds()));
-            List<String> unitPrice = List.of(money(calculator.calculateUnitPrice(operation)));
+            List<String> unitPrice = List.of(unitPriceMoney(calculator.calculateUnitPrice(operation)));
             long totalQty = calculator.calculateTotalOperationQty(project, operation.getId());
             BigDecimal totalOperationPay = workers.stream()
                     .map(worker -> calculator.calculateRowWorkerPay(project, operation, worker.getId()))
                     .reduce(BigDecimal.ZERO, BigDecimal::add)
-                    .setScale(2, RoundingMode.HALF_UP);
+                    .setScale(UiFormatters.MONEY_SCALE, RoundingMode.HALF_UP);
             List<String> totalQuantity = List.of(quantity(totalQty));
             List<String> totalAmount = List.of(money(totalOperationPay));
 
