@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
 
 /** Checks public GitHub Releases without interfering with offline use. */
 public class UpdateService {
-    public static final String CURRENT_VERSION = "1.0.4";
+    public static final String CURRENT_VERSION = "1.0.5";
 
     private static final String GITHUB_OWNER = "Cutols";
     private static final String GITHUB_REPO = "PinAccounting";

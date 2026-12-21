@@ -1,5 +1,5 @@
 #define MyAppName "PinAccounting"
-#define MyAppVersion "1.0.4"
+#define MyAppVersion "1.0.5"
 #define MyAppPublisher "PinAccounting"
 #define MyAppExeName "PinAccounting.exe"
 
