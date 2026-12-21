@@ -1669,6 +1669,81 @@
     -fx-effect: dropshadow(gaussian, rgba(19, 25, 42, 0.16), 12, 0.16, 0, 3);
 }
 
+.workspace-data-cell.fill-cell-hover,
+.quantity-cell.fill-cell-hover {
+    -fx-background-color: #F8F5FF;
+}
+
+.workspace-data-cell.fill-cell-drag-target,
+.quantity-cell.fill-cell-drag-target {
+    -fx-background-color: #7B16F5, #F3E8FF;
+    -fx-background-insets: 0 1.5 1.5 0, 2 3.5 3.5 2;
+}
+
+.quantity-cell.scroll-section-edge-cell.fill-cell-drag-target {
+    -fx-background-insets: 0 0 1.5 0, 2 2 3.5 2;
+}
+
+.workspace-data-cell.fill-cell-drag-source,
+.quantity-cell.fill-cell-drag-source {
+    -fx-background-color: #7B16F5, #EAE0FF;
+    -fx-background-insets: 0 1.5 1.5 0, 2 3.5 3.5 2;
+}
+
+.quantity-cell.scroll-section-edge-cell.fill-cell-drag-source {
+    -fx-background-insets: 0 0 1.5 0, 2 2 3.5 2;
+}
+
+.fill-handle-dot {
+    -fx-background-color: #7B16F5;
+    -fx-background-radius: 1.5;
+    -fx-border-color: #FFFFFF;
+    -fx-border-width: 1px;
+    -fx-border-radius: 1.5;
+}
+
+.fill-drag-badge {
+    -fx-background-color: #151A28;
+    -fx-background-radius: 7px;
+    -fx-border-color: rgba(255, 255, 255, 0.16);
+    -fx-border-radius: 7px;
+    -fx-border-width: 1px;
+    -fx-padding: 6px 12px;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.24), 10, 0.18, 0, 3);
+}
+
+.undo-toast {
+    -fx-background-color: #151A28;
+    -fx-background-radius: 9px;
+    -fx-padding: 8px 10px 8px 18px;
+    -fx-spacing: 12px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-effect: dropshadow(gaussian, rgba(19, 25, 42, 0.18), 14, 0.18, 0, 4);
+}
+
+.undo-toast-label {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 14px;
+    -fx-font-weight: 600;
+}
+
+.undo-toast-button {
+    -fx-background-color: #7B16F5;
+    -fx-background-radius: 6px;
+    -fx-padding: 5px 12px;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-cursor: hand;
+}
+
+.undo-toast-button:hover {
+    -fx-background-color: #680ED6;
+}
+
 .project-context-menu {
     -fx-background-color: #FFFFFF;
     -fx-background-radius: 8px;

@@ -1,13 +1,16 @@
 package ua.ternopil.pinaccounting.pinaccounting.controller;
 
+import javafx.animation.AnimationTimer;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.collections.FXCollections;
+import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
@@ -22,6 +25,7 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollBar;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
@@ -74,6 +78,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -106,6 +111,9 @@ public class ProjectWorkspaceController {
     @FXML private ScrollBar horizontalBar;
     @FXML private HBox tableFooter;
     @FXML private Label saveToast;
+    @FXML private HBox undoToast;
+    @FXML private Label undoToastLabel;
+    @FXML private Button undoToastButton;
 
     private Project project;
     private PayrollData data;
@@ -156,6 +164,35 @@ public class ProjectWorkspaceController {
     private boolean isPanning;
     private boolean suppressNextClick;
 
+    private boolean isFillDragging = false;
+    private boolean fillDragCancelled;
+    private boolean suppressNextFillClick;
+    private FillColumn fillDragColumn;
+    private int fillSourceRowIndex = -1;
+    private int fillTargetRowIndex = -1;
+    private Operation fillSourceOperation;
+    private String fillPreviewValue = "";
+    private Popup fillBadgePopup;
+    private Label fillBadgeLabel;
+    private AnimationTimer fillAutoScrollTimer;
+    private double lastFillDragSceneY;
+    private FillUndoSnapshot lastFillUndo;
+    private PauseTransition saveToastTransition;
+    private PauseTransition undoToastTransition;
+
+    private enum FillColumnKind { TIME_SECONDS, RATE_PER_SECOND, WORKER_QUANTITY }
+    private record FillColumn(FillColumnKind kind, UUID workerId) {
+        static FillColumn timeSeconds() { return new FillColumn(FillColumnKind.TIME_SECONDS, null); }
+        static FillColumn ratePerSecond() { return new FillColumn(FillColumnKind.RATE_PER_SECOND, null); }
+        static FillColumn workerQuantity(UUID workerId) { return new FillColumn(FillColumnKind.WORKER_QUANTITY, workerId); }
+    }
+    private record FillCellBackup(
+            Operation operation,
+            int previousTimeSeconds,
+            BigDecimal previousRatePerSecond,
+            WorkAssignment previousAssignment) {}
+    private record FillUndoSnapshot(FillColumn column, List<FillCellBackup> entries) {}
+
     @FXML
     private void initialize() {
         workspaceRoot.setAlignment(Pos.TOP_LEFT);
@@ -200,6 +237,32 @@ public class ProjectWorkspaceController {
         tableCard.widthProperty().addListener(obs -> scheduleWidthUpdate());
         tableCard.insetsProperty().addListener(obs -> scheduleWidthUpdate());
         verticalBarWidth.addListener(obs -> scheduleWidthUpdate());
+        installFillKeyboardHandlers();
+    }
+
+    private void installFillKeyboardHandlers() {
+        EventHandler<KeyEvent> sceneKeyFilter = event -> {
+            if (isFillDragging && event.getCode() == KeyCode.ESCAPE) {
+                cancelFillDrag();
+                event.consume();
+                return;
+            }
+            if (!isFillDragging
+                    && event.isControlDown()
+                    && !event.isShiftDown()
+                    && !event.isAltDown()
+                    && event.getCode() == KeyCode.Z
+                    && lastFillUndo != null
+                    && !(workspaceRoot.getScene() != null
+                            && workspaceRoot.getScene().getFocusOwner() instanceof TextInputControl)) {
+                undoLastAutofill();
+                event.consume();
+            }
+        };
+        workspaceRoot.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (oldScene != null) oldScene.removeEventFilter(KeyEvent.KEY_PRESSED, sceneKeyFilter);
+            if (newScene != null) newScene.addEventFilter(KeyEvent.KEY_PRESSED, sceneKeyFilter);
+        });
     }
 
     private void installTableNavigationHandlers() {
@@ -219,7 +282,10 @@ public class ProjectWorkspaceController {
         });
 
         tableBody.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
-            if (event.getButton() != MouseButton.PRIMARY || isInsideInteractiveControl(event.getTarget())) {
+            if (isFillDragging
+                    || isInsideFillHandle(event.getTarget())
+                    || event.getButton() != MouseButton.PRIMARY
+                    || isInsideInteractiveControl(event.getTarget())) {
                 panCandidate = false;
                 return;
             }
@@ -233,7 +299,7 @@ public class ProjectWorkspaceController {
         });
 
         tableBody.addEventFilter(MouseEvent.MOUSE_DRAGGED, event -> {
-            if (!panCandidate) return;
+            if (isFillDragging || !panCandidate) return;
             double dx = event.getSceneX() - panStartX;
             double dy = event.getSceneY() - panStartY;
             if (!isPanning) {
@@ -256,6 +322,10 @@ public class ProjectWorkspaceController {
         });
 
         tableBody.addEventFilter(MouseEvent.MOUSE_RELEASED, event -> {
+            if (isFillDragging) {
+                panCandidate = false;
+                return;
+            }
             if (!panCandidate) return;
             panCandidate = false;
             tableBody.getStyleClass().remove("table-panning");
@@ -267,6 +337,11 @@ public class ProjectWorkspaceController {
         });
 
         tableBody.addEventFilter(MouseEvent.MOUSE_CLICKED, event -> {
+            if (suppressNextFillClick) {
+                suppressNextFillClick = false;
+                event.consume();
+                return;
+            }
             if (suppressNextClick) {
                 suppressNextClick = false;
                 event.consume();
@@ -283,6 +358,18 @@ public class ProjectWorkspaceController {
         double maxOffset = horizontalScrollMaxOffset();
         if (maxOffset <= 0.5) return;
         horizontalBar.setValue(Math.clamp(horizontalBar.getValue() - deltaPixels / maxOffset, 0.0, 1.0));
+    }
+
+    private boolean isInsideFillHandle(Object target) {
+        if (!(target instanceof Node node)) return false;
+        Node current = node;
+        while (current != null && current != tableBody) {
+            if (Boolean.TRUE.equals(current.getProperties().get("fillHandleHitZone"))) {
+                return true;
+            }
+            current = current.getParent();
+        }
+        return false;
     }
 
     private boolean isInsideInteractiveControl(Object target) {
@@ -422,19 +509,18 @@ public class ProjectWorkspaceController {
     private void handleSave() {
         if (saveAction.getAsBoolean()) {
             markSaved();
-            saveToast.setVisible(true);
-            saveToast.setManaged(true);
-            PauseTransition pause = new PauseTransition(Duration.seconds(1.7));
-            pause.setOnFinished(event -> {
-                saveToast.setVisible(false);
-                saveToast.setManaged(false);
-            });
-            pause.playFromStart();
+            showSaveToast("Збережено");
         }
     }
 
     @FXML
+    private void handleUndoAutofill() {
+        undoLastAutofill();
+    }
+
+    @FXML
     private void handleModeChange() {
+        if (isFillDragging) cancelFillDrag();
         perWorkerMode = workerModeButton.isSelected();
         workerModeControls.setVisible(perWorkerMode);
         workerModeControls.setManaged(perWorkerMode);
@@ -472,6 +558,7 @@ public class ProjectWorkspaceController {
                 project.getCategories().add(operation.getCategoryName());
             }
             unsavedChanges = true;
+            clearUndoHistory();
             renderTable();
         } catch (IOException exception) {
             showError("Не вдалося відкрити форму операції", exception);
@@ -503,6 +590,7 @@ public class ProjectWorkspaceController {
         }
 
         unsavedChanges = false;
+        clearUndoHistory();
         renderTable();
     }
 
@@ -532,6 +620,7 @@ public class ProjectWorkspaceController {
         }
         if (saveAction.getAsBoolean()) {
             unsavedChanges = false;
+            clearUndoHistory();
             renderTable();
             return true;
         }
@@ -682,13 +771,19 @@ public class ProjectWorkspaceController {
         private GridPane operationFields;
         private HBox quantities;
         private Region operationTotal;
-        WorkspaceCell() { liveCells.add(this); }
+        WorkspaceCell() {
+            liveCells.add(this);
+            indexProperty().addListener((obs, oldIdx, newIdx) -> refreshFillVisuals());
+        }
         @Override protected double computePrefWidth(double height) { return 0; }
 
         @Override protected void updateItem(TableRow item, boolean empty) {
             super.updateItem(item, empty);
             if (empty || item == null) {
                 displayed = null;
+                operationFields = null;
+                quantities = null;
+                operationTotal = null;
                 setGraphic(null);
                 return;
             }
@@ -698,6 +793,7 @@ public class ProjectWorkspaceController {
         private void drawRow(TableRow item) {
             if (item.type() == RowType.OPERATION && item.equals(displayed) && revision == dataRevision) {
                 resizeOperation();
+                refreshFillVisuals();
                 return;
             }
             displayed = item;
@@ -707,21 +803,30 @@ public class ProjectWorkspaceController {
             Region right;
             switch (item.type()) {
                 case OPERATION -> {
-                    left = operationFields = operationLeftRow(item.operation(), leftColumns);
-                    center = quantities = operationWorkerRow(item.operation(), visibleWorkers);
+                    left = operationFields = operationLeftRow(item.operation(), leftColumns, this::getIndex);
+                    center = quantities = operationWorkerRow(item.operation(), visibleWorkers, this::getIndex);
                     right = operationTotal = operationRightCell(item.operation());
                 }
                 case CATEGORY -> {
+                    operationFields = null;
+                    quantities = null;
+                    operationTotal = null;
                     left = categoryBand(item.category(), leftWidth, true, "first-column-cell left-section-edge-cell");
                     center = categoryBand("", workerContentWidth, false, "scroll-section-edge-cell");
                     right = categoryBand("", rightColumnWidth, false, "right-section-edge-cell");
                 }
                 case SUBTOTAL -> {
+                    operationFields = null;
+                    quantities = null;
+                    operationTotal = null;
                     left = categorySubtotalLeftRow(leftColumns, item.operations());
                     center = categorySubtotalWorkerRow(visibleWorkers);
                     right = categorySubtotalRightCell();
                 }
                 case EMPTY -> {
+                    operationFields = null;
+                    quantities = null;
+                    operationTotal = null;
                     left = emptyLeftRow(leftWidth, perWorkerMode && workerModeComboBox.getValue() != null
                             ? "Для цього працівника ще немає призначених операцій."
                             : "Додайте першу операцію, щоб почати розрахунок.");
@@ -752,6 +857,7 @@ public class ProjectWorkspaceController {
                             * Math.max(0, center.getPrefWidth() - viewport.getWidth())),
                     horizontalBar.valueProperty(), viewport.widthProperty(), center.prefWidthProperty()));
             setGraphic(new HBox(left, tableGridDivider(), viewport, tableGridDivider(), right));
+            refreshFillVisuals();
         }
 
         private void resizeOperation() {
@@ -764,7 +870,12 @@ public class ProjectWorkspaceController {
                 column.setMaxWidth(width);
                 Region field = (Region) operationFields.getChildren().get(i++);
                 setFixedWidth(field, width);
-                field.setPadding(padding);
+                if (field instanceof FillCell fillCell) {
+                    fillCell.setContentWidth(width);
+                    fillCell.setCellPadding(padding);
+                } else {
+                    field.setPadding(padding);
+                }
             }
             double height = scaled(OPERATION_ROW_HEIGHT);
             setFixedWidth(operationFields, leftWidth);
@@ -777,7 +888,46 @@ public class ProjectWorkspaceController {
                 Region value = (Region) quantities.getChildren().get(j);
                 setFixedWidth(value, workerWidths[j]);
                 value.setMinHeight(height);
+                if (value instanceof FillCell fillCell) {
+                    fillCell.setContentWidth(workerWidths[j]);
+                    fillCell.setContentMinHeight(height);
+                }
             }
+        }
+
+        private void refreshFillVisuals() {
+            if (operationFields != null) {
+                for (Node child : operationFields.getChildren()) {
+                    if (child instanceof FillCell fillCell) fillCell.updateVisualState();
+                }
+            }
+            if (quantities != null) {
+                for (Node child : quantities.getChildren()) {
+                    if (child instanceof FillCell fillCell) fillCell.updateVisualState();
+                }
+            }
+        }
+
+        private FillCell fillCellFor(FillColumn column) {
+            if (column == null) return null;
+            if (column.kind() == FillColumnKind.TIME_SECONDS && operationFields != null
+                    && operationFields.getChildren().size() > 1
+                    && operationFields.getChildren().get(1) instanceof FillCell cell) {
+                return cell;
+            }
+            if (column.kind() == FillColumnKind.RATE_PER_SECOND && operationFields != null
+                    && operationFields.getChildren().size() > 2
+                    && operationFields.getChildren().get(2) instanceof FillCell cell) {
+                return cell;
+            }
+            if (column.kind() == FillColumnKind.WORKER_QUANTITY && quantities != null) {
+                for (Node child : quantities.getChildren()) {
+                    if (child instanceof FillCell cell && Objects.equals(column, cell.column)) {
+                        return cell;
+                    }
+                }
+            }
+            return null;
         }
     }
 
@@ -965,7 +1115,7 @@ public class ProjectWorkspaceController {
         return wrap;
     }
 
-    private GridPane operationLeftRow(Operation operation, Map<String, Double> columns) {
+    private GridPane operationLeftRow(Operation operation, Map<String, Double> columns, IntSupplier rowIndexSupplier) {
         GridPane grid = new GridPane();
         grid.getStyleClass().add("workspace-left-row");
         grid.setHgap(0);
@@ -985,11 +1135,17 @@ public class ProjectWorkspaceController {
                 "workspace-data-cell centered-cell unit-price-cell left-section-edge-cell", columns.get("price"),
                 scaled(OPERATION_ROW_HEIGHT));
         makeOperationFieldEditable(name, operation, "Редагувати назву операції");
-        makeOperationFieldEditable(time, operation, "Редагувати норму часу");
-        makeOperationFieldEditable(rate, operation, "Редагувати ціну секунди");
+        configureOperationEditableVisuals(time, "Редагувати норму часу");
+        configureOperationEditableVisuals(rate, "Редагувати ціну секунди");
+        FillCell timeCell = new FillCell(time, FillColumn.timeSeconds(), operation, rowIndexSupplier,
+                () -> showOperationDialog(operation));
+        setFixedWidth(timeCell, columns.get("time"));
+        FillCell rateCell = new FillCell(rate, FillColumn.ratePerSecond(), operation, rowIndexSupplier,
+                () -> showOperationDialog(operation));
+        setFixedWidth(rateCell, columns.get("rate"));
         grid.add(name, 0, 0);
-        grid.add(time, 1, 0);
-        grid.add(rate, 2, 0);
+        grid.add(timeCell, 1, 0);
+        grid.add(rateCell, 2, 0);
         grid.add(price, 3, 0);
         setComputedHeight(grid, scaled(OPERATION_ROW_HEIGHT));
         setFixedWidth(grid, leftWidth);
@@ -997,13 +1153,17 @@ public class ProjectWorkspaceController {
     }
 
     private void makeOperationFieldEditable(Label cell, Operation operation, String hint) {
-        cell.getStyleClass().add("operation-editable");
-        cell.setCursor(Cursor.HAND);
-        cell.setTooltip(new Tooltip(hint + " — натисніть, щоб відкрити редагування."));
+        configureOperationEditableVisuals(cell, hint);
         cell.setOnMouseClicked(event -> showOperationDialog(operation));
     }
 
-    private HBox operationWorkerRow(Operation operation, List<Worker> workers) {
+    private void configureOperationEditableVisuals(Label cell, String hint) {
+        cell.getStyleClass().add("operation-editable");
+        cell.setCursor(Cursor.HAND);
+        cell.setTooltip(new Tooltip(hint + " — натисніть, щоб відкрити редагування."));
+    }
+
+    private HBox operationWorkerRow(Operation operation, List<Worker> workers, IntSupplier rowIndexSupplier) {
         HBox row = new HBox(0);
         configureHorizontalSection(row);
         row.getStyleClass().add("workspace-center-row");
@@ -1020,8 +1180,12 @@ public class ProjectWorkspaceController {
                                 + (i == workers.size() - 1 ? " scroll-section-edge-cell" : ""));
                 setFixedWidth(value, workerWidths[i]);
                 setComputedHeight(value, scaled(OPERATION_ROW_HEIGHT));
-                value.setOnMouseClicked(event -> beginQuantityEdit(value, operation, worker, quantity));
-                row.getChildren().add(value);
+                FillCell quantityCell = new FillCell(value, FillColumn.workerQuantity(worker.getId()),
+                        operation, rowIndexSupplier, null);
+                quantityCell.setEditAction(() -> beginQuantityEdit(quantityCell, operation, worker, quantity));
+                setFixedWidth(quantityCell, workerWidths[i]);
+                setComputedHeight(quantityCell, scaled(OPERATION_ROW_HEIGHT));
+                row.getChildren().add(quantityCell);
             }
         }
         setFixedWidth(row, workerContentWidth);
@@ -1100,7 +1264,7 @@ public class ProjectWorkspaceController {
                 .setScale(UiFormatters.MONEY_SCALE, RoundingMode.HALF_UP);
     }
 
-    private void beginQuantityEdit(Label cell, Operation operation, Worker worker, long current) {
+    private void beginQuantityEdit(Region cell, Operation operation, Worker worker, long current) {
         TextField editor = new TextField(current == 0 ? "" : Long.toString(current));
         editor.getStyleClass().add("quantity-editor");
         editor.setAlignment(Pos.CENTER);
@@ -1126,7 +1290,10 @@ public class ProjectWorkspaceController {
             String key = Project.assignmentKey(operation.getId(), worker.getId());
             if (quantity <= 0) project.getAssignments().remove(key);
             else project.putAssignment(new WorkAssignment(operation.getId(), worker.getId(), quantity));
-            if (quantity != current) unsavedChanges = true;
+            if (quantity != current) {
+                unsavedChanges = true;
+                clearUndoHistory();
+            }
             renderTable();
         };
         editor.setOnAction(event -> commit.run());
@@ -1587,6 +1754,7 @@ public class ProjectWorkspaceController {
         }
 
         unsavedChanges = false;
+        clearUndoHistory();
         pendingWorkerIds.remove(workerId);
         Worker previouslySelected = workerModeComboBox.getValue();
         List<Worker> remainingWorkers = projectWorkers();
@@ -1609,6 +1777,7 @@ public class ProjectWorkspaceController {
         if (worker != null) {
             pendingWorkerIds.add(worker.getId());
             unsavedChanges = true;
+            clearUndoHistory();
         }
         showWorkerPopover();
         if (worker != null) pendingWorkerIds.add(worker.getId());
@@ -1623,7 +1792,10 @@ public class ProjectWorkspaceController {
                 changed = true;
             }
         }
-        if (changed) unsavedChanges = true;
+        if (changed) {
+            unsavedChanges = true;
+            clearUndoHistory();
+        }
         workerPopup.hide();
         pendingWorkerIds.clear();
         workerModeComboBox.setItems(FXCollections.observableArrayList(projectWorkers()));
@@ -1659,5 +1831,539 @@ public class ProjectWorkspaceController {
 
     private String safeFileName(String value) {
         return value.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+    }
+
+    private void startFillDrag(FillColumn column, Operation sourceOperation, int sourceRowIndex, MouseEvent event) {
+        isFillDragging = true;
+        fillDragCancelled = false;
+        suppressNextFillClick = false;
+        fillDragColumn = column;
+        fillSourceOperation = sourceOperation;
+        fillSourceRowIndex = sourceRowIndex;
+        fillTargetRowIndex = sourceRowIndex;
+        fillPreviewValue = formatSourcePreviewValue(column, sourceOperation);
+        lastFillDragSceneY = event.getSceneY();
+        refreshAllFillVisuals();
+        showFillBadge(event.getScreenX(), event.getScreenY());
+        startFillAutoScroll();
+    }
+
+    private void updateFillDrag(MouseEvent event) {
+        lastFillDragSceneY = event.getSceneY();
+        int nextTarget = findTargetRowIndex(lastFillDragSceneY);
+        if (nextTarget != fillTargetRowIndex) {
+            fillTargetRowIndex = nextTarget;
+            refreshAllFillVisuals();
+        }
+        updateFillBadge(event.getScreenX(), event.getScreenY());
+    }
+
+    private void cancelFillDrag() {
+        stopFillAutoScroll();
+        hideFillBadge();
+        isFillDragging = false;
+        fillDragCancelled = true;
+        fillDragColumn = null;
+        fillSourceOperation = null;
+        fillSourceRowIndex = -1;
+        fillTargetRowIndex = -1;
+        refreshAllFillVisuals();
+    }
+
+    private void finishFillDrag() {
+        FillColumn column = fillDragColumn;
+        Operation sourceOperation = fillSourceOperation;
+        int sourceIndex = fillSourceRowIndex;
+        int targetIndex = fillTargetRowIndex;
+        List<Operation> operations = collectOperationsInFillRange();
+
+        stopFillAutoScroll();
+        hideFillBadge();
+        isFillDragging = false;
+        fillDragCancelled = false;
+        fillDragColumn = null;
+        fillSourceOperation = null;
+        fillSourceRowIndex = -1;
+        fillTargetRowIndex = -1;
+        suppressNextFillClick = true;
+        Platform.runLater(() -> suppressNextFillClick = false);
+        refreshAllFillVisuals();
+
+        if (column == null || sourceOperation == null || sourceIndex == targetIndex || operations.size() <= 1) {
+            return;
+        }
+        applyFillRange(column, sourceOperation, operations);
+    }
+
+    private void applyFillRange(FillColumn column, Operation sourceOperation, List<Operation> operations) {
+        int sourceTime = sourceOperation.getTimeSeconds();
+        BigDecimal sourceRate = sourceOperation.getRatePerSecond() == null
+                ? BigDecimal.ZERO : sourceOperation.getRatePerSecond();
+        long sourceQuantity = column.kind() == FillColumnKind.WORKER_QUANTITY
+                ? assignmentQuantity(sourceOperation.getId(), column.workerId()) : 0;
+
+        List<FillCellBackup> backups = new ArrayList<>();
+        boolean anyModified = false;
+
+        for (Operation target : operations) {
+            if (target == sourceOperation) continue;
+            if (column.kind() == FillColumnKind.TIME_SECONDS) {
+                int prevTime = target.getTimeSeconds();
+                backups.add(new FillCellBackup(target, prevTime, target.getRatePerSecond(), null));
+                if (prevTime != sourceTime) {
+                    target.setTimeSeconds(sourceTime);
+                    anyModified = true;
+                }
+            } else if (column.kind() == FillColumnKind.RATE_PER_SECOND) {
+                BigDecimal prevRate = target.getRatePerSecond();
+                backups.add(new FillCellBackup(target, target.getTimeSeconds(), prevRate, null));
+                if (prevRate == null || prevRate.compareTo(sourceRate) != 0) {
+                    target.setRatePerSecond(sourceRate);
+                    anyModified = true;
+                }
+            } else if (column.kind() == FillColumnKind.WORKER_QUANTITY) {
+                UUID workerId = column.workerId();
+                WorkAssignment prev = project.getAssignment(target.getId(), workerId);
+                WorkAssignment prevCopy = prev == null ? null
+                        : new WorkAssignment(prev.getOperationId(), prev.getWorkerId(), prev.getQuantity());
+                backups.add(new FillCellBackup(target, target.getTimeSeconds(), target.getRatePerSecond(), prevCopy));
+                long prevQty = prev == null ? 0 : prev.getQuantity();
+                String key = Project.assignmentKey(target.getId(), workerId);
+                if (sourceQuantity <= 0) {
+                    if (prev != null) {
+                        project.getAssignments().remove(key);
+                        anyModified = true;
+                    }
+                } else if (prevQty != sourceQuantity) {
+                    project.putAssignment(new WorkAssignment(target.getId(), workerId, sourceQuantity));
+                    anyModified = true;
+                }
+            }
+        }
+
+        if (!anyModified || backups.isEmpty()) return;
+
+        boolean hadUnsavedChanges = unsavedChanges;
+        if (!saveAction.getAsBoolean()) {
+            restoreFillBackup(column, backups);
+            unsavedChanges = hadUnsavedChanges;
+            return;
+        }
+
+        unsavedChanges = false;
+        lastFillUndo = new FillUndoSnapshot(column, backups);
+        renderTable();
+        showUndoToast(backups.size());
+    }
+
+    private void undoLastAutofill() {
+        FillUndoSnapshot snapshot = lastFillUndo;
+        if (snapshot == null || snapshot.entries().isEmpty()) return;
+
+        List<FillCellBackup> redoSnapshot = captureCurrentState(snapshot.column(), snapshot.entries());
+        restoreFillBackup(snapshot.column(), snapshot.entries());
+
+        if (!saveAction.getAsBoolean()) {
+            restoreFillBackup(snapshot.column(), redoSnapshot);
+            return;
+        }
+
+        lastFillUndo = null;
+        unsavedChanges = false;
+        hideUndoToast();
+        renderTable();
+        showSaveToast("Автозаповнення скасовано");
+    }
+
+    private List<FillCellBackup> captureCurrentState(FillColumn column, List<FillCellBackup> targets) {
+        List<FillCellBackup> current = new ArrayList<>(targets.size());
+        for (FillCellBackup entry : targets) {
+            Operation op = entry.operation();
+            WorkAssignment assignmentCopy = null;
+            if (column.kind() == FillColumnKind.WORKER_QUANTITY) {
+                WorkAssignment existing = project.getAssignment(op.getId(), column.workerId());
+                if (existing != null) {
+                    assignmentCopy = new WorkAssignment(
+                            existing.getOperationId(), existing.getWorkerId(), existing.getQuantity());
+                }
+            }
+            current.add(new FillCellBackup(op, op.getTimeSeconds(), op.getRatePerSecond(), assignmentCopy));
+        }
+        return current;
+    }
+
+    private void restoreFillBackup(FillColumn column, List<FillCellBackup> backups) {
+        for (FillCellBackup backup : backups) {
+            Operation target = backup.operation();
+            if (column.kind() == FillColumnKind.TIME_SECONDS) {
+                target.setTimeSeconds(backup.previousTimeSeconds());
+            } else if (column.kind() == FillColumnKind.RATE_PER_SECOND) {
+                target.setRatePerSecond(backup.previousRatePerSecond());
+            } else if (column.kind() == FillColumnKind.WORKER_QUANTITY) {
+                UUID workerId = column.workerId();
+                String key = Project.assignmentKey(target.getId(), workerId);
+                if (backup.previousAssignment() == null) {
+                    project.getAssignments().remove(key);
+                } else {
+                    project.putAssignment(new WorkAssignment(
+                            target.getId(), workerId, backup.previousAssignment().getQuantity()));
+                }
+            }
+        }
+    }
+
+    private int findTargetRowIndex(double sceneY) {
+        List<TableRow> items = tableBody.getItems();
+        if (items == null || items.isEmpty()) return fillSourceRowIndex;
+
+        Bounds bodyBounds = tableBody.localToScene(tableBody.getBoundsInLocal());
+        List<WorkspaceCell> visibleCells = new ArrayList<>();
+        for (WorkspaceCell cell : List.copyOf(liveCells)) {
+            if (cell.isEmpty() || cell.getItem() == null || !cell.isVisible()) continue;
+            int index = cell.getIndex();
+            if (index < 0 || index >= items.size()) continue;
+            if (cell.getScene() == null || cell.getParent() == null || !cell.getParent().isVisible()) continue;
+            Bounds bounds = rowTargetBounds(cell);
+            if (bounds == null || bounds.getHeight() <= 0) continue;
+            if (bodyBounds != null && (bounds.getMaxY() < bodyBounds.getMinY() - 2
+                    || bounds.getMinY() > bodyBounds.getMaxY() + 2)) {
+                continue;
+            }
+            visibleCells.add(cell);
+        }
+
+        if (visibleCells.isEmpty()) return fillSourceRowIndex;
+        visibleCells.sort(Comparator.comparingInt(ListCell::getIndex));
+
+        for (WorkspaceCell cell : visibleCells) {
+            Bounds bounds = rowTargetBounds(cell);
+            if (bounds != null && sceneY >= bounds.getMinY() && sceneY <= bounds.getMaxY()) {
+                return cell.getIndex();
+            }
+        }
+
+        Bounds firstBounds = rowTargetBounds(visibleCells.get(0));
+        if (firstBounds != null && sceneY < firstBounds.getMinY()) {
+            return visibleCells.get(0).getIndex();
+        }
+        Bounds lastBounds = rowTargetBounds(visibleCells.get(visibleCells.size() - 1));
+        if (lastBounds != null && sceneY > lastBounds.getMaxY()) {
+            return visibleCells.get(visibleCells.size() - 1).getIndex();
+        }
+
+        WorkspaceCell closest = visibleCells.get(0);
+        double bestDistance = Double.MAX_VALUE;
+        for (WorkspaceCell cell : visibleCells) {
+            Bounds bounds = rowTargetBounds(cell);
+            if (bounds == null) continue;
+            double center = (bounds.getMinY() + bounds.getMaxY()) / 2.0;
+            double distance = Math.abs(sceneY - center);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                closest = cell;
+            }
+        }
+        return closest.getIndex();
+    }
+
+    private Bounds rowTargetBounds(WorkspaceCell cell) {
+        if (cell.getItem() != null && cell.getItem().type() == RowType.OPERATION) {
+            FillCell columnCell = cell.fillCellFor(fillDragColumn);
+            if (columnCell != null && columnCell.getScene() != null) {
+                return columnCell.localToScene(columnCell.getBoundsInLocal());
+            }
+        }
+        return cell.localToScene(cell.getBoundsInLocal());
+    }
+
+    private List<Operation> collectOperationsInFillRange() {
+        List<TableRow> items = tableBody.getItems();
+        if (items == null || items.isEmpty() || fillSourceRowIndex < 0 || fillTargetRowIndex < 0) {
+            return List.of();
+        }
+        int min = Math.max(0, Math.min(fillSourceRowIndex, fillTargetRowIndex));
+        int max = Math.min(items.size() - 1, Math.max(fillSourceRowIndex, fillTargetRowIndex));
+        List<Operation> operations = new ArrayList<>();
+        for (int i = min; i <= max; i++) {
+            TableRow row = items.get(i);
+            if (row != null && row.type() == RowType.OPERATION && row.operation() != null) {
+                operations.add(row.operation());
+            }
+        }
+        return operations;
+    }
+
+    private void refreshAllFillVisuals() {
+        for (WorkspaceCell cell : List.copyOf(liveCells)) {
+            if (!cell.isEmpty() && cell.getItem() != null) {
+                cell.refreshFillVisuals();
+            }
+        }
+    }
+
+    private String formatSourcePreviewValue(FillColumn column, Operation operation) {
+        return switch (column.kind()) {
+            case TIME_SECONDS -> Integer.toString(operation.getTimeSeconds());
+            case RATE_PER_SECOND -> UiFormatters.decimal(operation.getRatePerSecond());
+            case WORKER_QUANTITY -> {
+                long qty = assignmentQuantity(operation.getId(), column.workerId());
+                yield qty <= 0 ? "—" : Long.toString(qty);
+            }
+        };
+    }
+
+    private void showFillBadge(double screenX, double screenY) {
+        if (fillBadgePopup == null) {
+            fillBadgeLabel = new Label();
+            fillBadgeLabel.getStyleClass().add("fill-drag-badge");
+            fillBadgeLabel.setMouseTransparent(true);
+            fillBadgePopup = new Popup();
+            fillBadgePopup.setAutoHide(false);
+            fillBadgePopup.setConsumeAutoHidingEvents(false);
+            fillBadgePopup.getContent().setAll(fillBadgeLabel);
+        }
+        String scaledStylesheet = ZoomPane.scaledStylesheetUrl(uiScale);
+        if (!scaledStylesheet.isBlank()) {
+            fillBadgeLabel.getStylesheets().setAll(scaledStylesheet);
+        }
+        updateFillBadge(screenX, screenY);
+        if (!fillBadgePopup.isShowing() && owner != null) {
+            fillBadgePopup.show(owner, screenX + 16, screenY + 18);
+        }
+    }
+
+    private void updateFillBadge(double screenX, double screenY) {
+        if (fillBadgePopup == null || fillBadgeLabel == null) return;
+        updateFillBadgeText();
+        fillBadgePopup.setX(screenX + 16);
+        fillBadgePopup.setY(screenY + 18);
+    }
+
+    private void updateFillBadgeText() {
+        if (fillBadgeLabel == null) return;
+        int count = collectOperationsInFillRange().size();
+        fillBadgeLabel.setText(count <= 1
+                ? fillPreviewValue
+                : fillPreviewValue + " → " + formatRowCount(count));
+    }
+
+    private void hideFillBadge() {
+        if (fillBadgePopup != null && fillBadgePopup.isShowing()) {
+            fillBadgePopup.hide();
+        }
+    }
+
+    private void startFillAutoScroll() {
+        stopFillAutoScroll();
+        fillAutoScrollTimer = new AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                if (!isFillDragging) return;
+                Bounds bodyBounds = tableBody.localToScene(tableBody.getBoundsInLocal());
+                if (bodyBounds == null) return;
+                double edgeZone = scaled(28);
+                double scrollDelta = 0;
+                if (lastFillDragSceneY < bodyBounds.getMinY() + edgeZone) {
+                    double ratio = Math.clamp((bodyBounds.getMinY() + edgeZone - lastFillDragSceneY) / edgeZone,
+                            0.2, 2.0);
+                    scrollDelta = -scaled(10) * ratio;
+                } else if (lastFillDragSceneY > bodyBounds.getMaxY() - edgeZone) {
+                    double ratio = Math.clamp((lastFillDragSceneY - (bodyBounds.getMaxY() - edgeZone)) / edgeZone,
+                            0.2, 2.0);
+                    scrollDelta = scaled(10) * ratio;
+                }
+                if (Math.abs(scrollDelta) > 0.1
+                        && tableBody.lookup(".virtual-flow") instanceof VirtualFlow<?> flow) {
+                    flow.scrollPixels(scrollDelta);
+                    int nextTarget = findTargetRowIndex(lastFillDragSceneY);
+                    if (nextTarget != fillTargetRowIndex) {
+                        fillTargetRowIndex = nextTarget;
+                        refreshAllFillVisuals();
+                        updateFillBadgeText();
+                    }
+                }
+            }
+        };
+        fillAutoScrollTimer.start();
+    }
+
+    private void stopFillAutoScroll() {
+        if (fillAutoScrollTimer != null) {
+            fillAutoScrollTimer.stop();
+            fillAutoScrollTimer = null;
+        }
+    }
+
+    private void showSaveToast(String message) {
+        hideUndoToast();
+        if (saveToastTransition != null) saveToastTransition.stop();
+        saveToast.setText(message);
+        saveToast.setVisible(true);
+        saveToast.setManaged(true);
+        saveToastTransition = new PauseTransition(Duration.seconds(1.7));
+        saveToastTransition.setOnFinished(event -> {
+            saveToast.setVisible(false);
+            saveToast.setManaged(false);
+        });
+        saveToastTransition.playFromStart();
+    }
+
+    private void showUndoToast(int changedRowsCount) {
+        if (saveToastTransition != null) saveToastTransition.stop();
+        saveToast.setVisible(false);
+        saveToast.setManaged(false);
+        if (undoToast == null || undoToastLabel == null) return;
+        if (undoToastTransition != null) undoToastTransition.stop();
+        undoToastLabel.setText("Автозаповнено " + formatRowCount(changedRowsCount));
+        undoToast.setVisible(true);
+        undoToast.setManaged(true);
+        undoToastTransition = new PauseTransition(Duration.seconds(6.0));
+        undoToastTransition.setOnFinished(event -> hideUndoToast());
+        undoToastTransition.playFromStart();
+    }
+
+    private void hideUndoToast() {
+        if (undoToastTransition != null) undoToastTransition.stop();
+        if (undoToast != null) {
+            undoToast.setVisible(false);
+            undoToast.setManaged(false);
+        }
+    }
+
+    private void clearUndoHistory() {
+        lastFillUndo = null;
+        hideUndoToast();
+    }
+
+    private String formatRowCount(int count) {
+        int abs = Math.abs(count);
+        int mod100 = abs % 100;
+        int mod10 = abs % 10;
+        if (mod100 >= 11 && mod100 <= 19) return abs + " рядків";
+        if (mod10 == 1) return abs + " рядок";
+        if (mod10 >= 2 && mod10 <= 4) return abs + " рядки";
+        return abs + " рядків";
+    }
+
+    private static void setStyleClass(Node node, String styleClass, boolean present) {
+        if (present) {
+            if (!node.getStyleClass().contains(styleClass)) node.getStyleClass().add(styleClass);
+        } else {
+            node.getStyleClass().remove(styleClass);
+        }
+    }
+
+    private final class FillCell extends StackPane {
+        private final Label label;
+        private final FillColumn column;
+        private final StackPane hitZone;
+        private Runnable editAction;
+        private final IntSupplier rowIndexSupplier;
+
+        FillCell(Label label, FillColumn column, Operation operation, IntSupplier rowIndexSupplier, Runnable editAction) {
+            this.label = label;
+            this.column = column;
+            this.rowIndexSupplier = rowIndexSupplier;
+            this.editAction = editAction;
+
+            setPadding(Insets.EMPTY);
+            setSnapToPixel(true);
+            setMinHeight(Region.USE_PREF_SIZE);
+            setPrefHeight(Region.USE_COMPUTED_SIZE);
+            setMaxHeight(Region.USE_COMPUTED_SIZE);
+            label.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+
+            Region handleDot = new Region();
+            handleDot.getStyleClass().add("fill-handle-dot");
+            handleDot.setMinSize(7, 7);
+            handleDot.setPrefSize(7, 7);
+            handleDot.setMaxSize(7, 7);
+            handleDot.setMouseTransparent(true);
+
+            hitZone = new StackPane(handleDot);
+            hitZone.setManaged(false);
+            hitZone.setMinSize(14, 14);
+            hitZone.setPrefSize(14, 14);
+            hitZone.setMaxSize(14, 14);
+            hitZone.setCursor(Cursor.CROSSHAIR);
+            hitZone.setVisible(false);
+            hitZone.getProperties().put("fillHandleHitZone", Boolean.TRUE);
+            StackPane.setAlignment(handleDot, Pos.BOTTOM_RIGHT);
+            StackPane.setMargin(handleDot, new Insets(0, 1.5, 1.5, 0));
+
+            getChildren().addAll(label, hitZone);
+
+            hoverProperty().addListener((obs, oldHovered, hovered) -> updateVisualState());
+            setOnMouseClicked(event -> {
+                if (event.getButton() != MouseButton.PRIMARY) return;
+                if (isFillDragging || suppressNextFillClick || isInsideFillHandle(event.getTarget())) return;
+                if (this.editAction != null) this.editAction.run();
+            });
+
+            hitZone.setOnMousePressed(event -> {
+                if (event.getButton() != MouseButton.PRIMARY) return;
+                event.consume();
+                int rowIndex = this.rowIndexSupplier.getAsInt();
+                if (rowIndex < 0) return;
+                startFillDrag(column, operation, rowIndex, event);
+            });
+            hitZone.setOnMouseDragged(event -> {
+                event.consume();
+                if (!isFillDragging || fillDragCancelled) return;
+                updateFillDrag(event);
+            });
+            hitZone.setOnMouseReleased(event -> {
+                event.consume();
+                if (fillDragCancelled) {
+                    fillDragCancelled = false;
+                    suppressNextFillClick = true;
+                    Platform.runLater(() -> suppressNextFillClick = false);
+                    return;
+                }
+                if (!isFillDragging) return;
+                finishFillDrag();
+            });
+            hitZone.setOnMouseClicked(MouseEvent::consume);
+        }
+
+        void setEditAction(Runnable editAction) {
+            this.editAction = editAction;
+        }
+
+        void setContentWidth(double width) {
+            setFixedWidth(label, width);
+        }
+
+        void setContentMinHeight(double height) {
+            label.setMinHeight(height);
+        }
+
+        void setCellPadding(Insets padding) {
+            label.setPadding(padding);
+        }
+
+        void updateVisualState() {
+            int rowIndex = rowIndexSupplier.getAsInt();
+            boolean activeColumn = isFillDragging && Objects.equals(column, fillDragColumn);
+            int min = Math.min(fillSourceRowIndex, fillTargetRowIndex);
+            int max = Math.max(fillSourceRowIndex, fillTargetRowIndex);
+            boolean isSource = activeColumn && rowIndex >= 0 && rowIndex == fillSourceRowIndex;
+            boolean inRange = activeColumn && rowIndex >= 0 && rowIndex >= min && rowIndex <= max;
+            boolean hovered = !isFillDragging && isHover();
+
+            setStyleClass(label, "fill-cell-drag-source", isSource);
+            setStyleClass(label, "fill-cell-drag-target", inRange && !isSource);
+            setStyleClass(label, "fill-cell-hover", hovered && !inRange);
+            hitZone.setVisible(isSource || hovered);
+        }
+
+        @Override
+        protected void layoutChildren() {
+            super.layoutChildren();
+            double hitSize = 14.0;
+            double x = Math.max(0, getWidth() - hitSize);
+            double y = Math.max(0, getHeight() - hitSize);
+            hitZone.resizeRelocate(x, y, hitSize, hitSize);
+        }
     }
 }

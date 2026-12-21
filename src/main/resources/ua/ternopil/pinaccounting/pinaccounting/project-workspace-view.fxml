@@ -90,4 +90,12 @@
            styleClass="save-toast" StackPane.alignment="BOTTOM_CENTER">
         <StackPane.margin><Insets bottom="26.0" /></StackPane.margin>
     </Label>
+
+    <HBox fx:id="undoToast" alignment="CENTER_LEFT" maxWidth="-Infinity" maxHeight="-Infinity"
+          visible="false" managed="false" styleClass="undo-toast" StackPane.alignment="BOTTOM_CENTER">
+        <StackPane.margin><Insets bottom="26.0" /></StackPane.margin>
+        <Label fx:id="undoToastLabel" text="Автозаповнено" styleClass="undo-toast-label" />
+        <Button fx:id="undoToastButton" text="Скасувати (Ctrl+Z)" onAction="#handleUndoAutofill"
+                focusTraversable="false" styleClass="undo-toast-button" />
+    </HBox>
 </StackPane>

@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import ua.ternopil.pinaccounting.pinaccounting.model.PayrollData;
 
+import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -80,16 +81,23 @@ public class StorageService {
 
     public void save(PayrollData data) throws IOException {
         Path parent = dataFile.getParent();
-        Files.createDirectories(parent);
-        Path temporaryFile = Files.createTempFile(parent, "data-", ".json.tmp");
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        Path temporaryFile = dataFile.resolveSibling(dataFile.getFileName() + ".tmp");
+        Path backupFile = dataFile.resolveSibling(dataFile.getFileName() + ".bak");
         boolean moved = false;
         try {
-            try (Writer writer = Files.newBufferedWriter(temporaryFile, StandardCharsets.UTF_8)) {
+            try (BufferedWriter writer = Files.newBufferedWriter(temporaryFile, StandardCharsets.UTF_8)) {
                 gson.toJson(data, writer);
+                writer.flush();
+            }
+            if (Files.exists(dataFile) && Files.isRegularFile(dataFile)) {
+                Files.copy(dataFile, backupFile, StandardCopyOption.REPLACE_EXISTING);
             }
             try {
                 Files.move(temporaryFile, dataFile,
-                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException exception) {
                 Files.move(temporaryFile, dataFile, StandardCopyOption.REPLACE_EXISTING);
             }
