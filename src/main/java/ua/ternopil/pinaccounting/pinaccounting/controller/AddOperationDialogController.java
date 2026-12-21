@@ -13,6 +13,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import ua.ternopil.pinaccounting.pinaccounting.model.Operation;
+import ua.ternopil.pinaccounting.pinaccounting.service.CategoryService;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -63,7 +64,7 @@ public class AddOperationDialogController {
             deleteButton.setVisible(true);
             deleteButton.setManaged(true);
             operationNameField.setText(editingOperation.getName());
-            categoryComboBox.getEditor().setText(editingOperation.getCategoryName());
+            categoryComboBox.getEditor().setText(CategoryService.normalize(editingOperation.getCategoryName()));
             timeSecondsField.setText(Integer.toString(editingOperation.getTimeSeconds()));
             ratePerSecondField.setText(UiFormatters.editableDecimal(editingOperation.getRatePerSecond()));
             updatePreview();
@@ -112,6 +113,7 @@ public class AddOperationDialogController {
             categoryComboBox.getEditor().requestFocus();
             return;
         }
+        category = CategoryService.normalize(category);
         if (seconds > Integer.MAX_VALUE) {
             showError("Норма часу завелика.");
             timeSecondsField.requestFocus();

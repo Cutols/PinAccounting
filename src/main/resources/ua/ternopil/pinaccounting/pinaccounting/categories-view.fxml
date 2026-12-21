@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="ua.ternopil.pinaccounting.pinaccounting.controller.CategoriesController"
+      styleClass="page-content" spacing="22">
+    <HBox alignment="CENTER_LEFT" styleClass="page-heading-row">
+        <Label text="Категорії" styleClass="page-title"/>
+    </HBox>
+    <VBox VBox.vgrow="ALWAYS" styleClass="page-card">
+        <Label text="Список категорій" styleClass="card-title"/>
+        <StackPane VBox.vgrow="ALWAYS" minHeight="170">
+            <VBox fx:id="tableBody">
+                <HBox alignment="CENTER_LEFT" styleClass="table-header">
+                    <Region minWidth="12" prefWidth="12" maxWidth="12"/>
+                    <Label text="Категорія" styleClass="table-heading" HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0"/>
+                    <Label text="Проєкти" styleClass="table-heading" alignment="CENTER" minWidth="105" prefWidth="105" maxWidth="105"/>
+                    <Label text="Операцій" styleClass="table-heading" alignment="CENTER" minWidth="105" prefWidth="105" maxWidth="105"/>
+                    <Label text="Сума нарахувань" styleClass="table-heading" alignment="CENTER" minWidth="210" prefWidth="210" maxWidth="210"/>
+                    <Region minWidth="24" prefWidth="24" maxWidth="24"/>
+                </HBox>
+                <Separator styleClass="table-divider"/>
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="table-scroll" VBox.vgrow="ALWAYS">
+                    <content><VBox fx:id="categoryRows"/></content>
+                </ScrollPane>
+            </VBox>
+            <VBox fx:id="emptyState" alignment="CENTER" spacing="12" styleClass="empty-state">
+                <Label text="＋" styleClass="empty-icon"/>
+                <Label text="Поки що немає жодної категорії" styleClass="empty-title"/>
+            </VBox>
+        </StackPane>
+    </VBox>
+</VBox>

@@ -18,6 +18,7 @@ import javafx.scene.layout.VBox;
 import ua.ternopil.pinaccounting.pinaccounting.model.Operation;
 import ua.ternopil.pinaccounting.pinaccounting.model.Project;
 import ua.ternopil.pinaccounting.pinaccounting.model.Worker;
+import ua.ternopil.pinaccounting.pinaccounting.service.CategoryService;
 import ua.ternopil.pinaccounting.pinaccounting.service.PayrollCalculatorService;
 
 import java.math.BigDecimal;
@@ -79,7 +80,7 @@ public class IssueOperationDialogController {
         Set<String> categories = new LinkedHashSet<>();
         if (project.getCategories() != null) {
             project.getCategories().stream().filter(value -> value != null && !value.isBlank())
-                    .map(String::trim).forEach(categories::add);
+                    .map(CategoryService::normalize).forEach(categories::add);
         }
         if (project.getOperations() != null) {
             project.getOperations().stream().filter(operation -> operation != null)
@@ -282,8 +283,7 @@ public class IssueOperationDialogController {
     }
 
     private String normalizedCategory(Operation operation) {
-        String value = operation.getCategoryName();
-        return value == null || value.isBlank() ? "Без категорії" : value.trim();
+        return CategoryService.normalize(operation.getCategoryName());
     }
 
     @FXML

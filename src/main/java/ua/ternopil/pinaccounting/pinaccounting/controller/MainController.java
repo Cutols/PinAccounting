@@ -21,6 +21,7 @@ import ua.ternopil.pinaccounting.pinaccounting.model.Operation;
 import ua.ternopil.pinaccounting.pinaccounting.model.Project;
 import ua.ternopil.pinaccounting.pinaccounting.model.WorkAssignment;
 import ua.ternopil.pinaccounting.pinaccounting.model.Worker;
+import ua.ternopil.pinaccounting.pinaccounting.service.CategoryService;
 import ua.ternopil.pinaccounting.pinaccounting.service.PayrollCalculatorService;
 import ua.ternopil.pinaccounting.pinaccounting.service.StorageService;
 import ua.ternopil.pinaccounting.pinaccounting.service.UpdateService;
@@ -53,6 +54,8 @@ public class MainController {
     @FXML
     private Button employeesNavButton;
     @FXML
+    private Button categoriesNavButton;
+    @FXML
     private Button zoomIndicatorButton;
 
     private Stage stage;
@@ -64,6 +67,7 @@ public class MainController {
     private ProjectWorkspaceController activeWorkspace;
     private boolean closeApproved;
     private final PayrollCalculatorService calculator = new PayrollCalculatorService();
+    private final CategoryService categoryService = new CategoryService();
 
     public void configure(Stage stage, PayrollData data, StorageService storageService) {
         configure(stage, data, storageService, new UpdateService(this::prepareForUpdaterRestart));
@@ -173,6 +177,11 @@ public class MainController {
         navigateFromWorkspace(this::showEmployees);
     }
 
+    @FXML
+    private void navigateCategories() {
+        navigateFromWorkspace(this::showCategories);
+    }
+
     private void showHome() {
         activeWorkspace = null;
         try {
@@ -210,6 +219,39 @@ public class MainController {
         } catch (Exception exception) {
             showScreenError("Не вдалося відкрити список співробітників", exception);
         }
+    }
+
+    private void showCategories() {
+        activeWorkspace = null;
+        try {
+            FXMLLoader loader = loadScreen("categories-view.fxml");
+            CategoriesController controller = loader.getController();
+            controller.configure(data, calculator, categoryService, this::editCategory);
+            setActiveScreen((Parent) loader.getRoot());
+            if (zoomPane != null) zoomPane.refreshRenderingHints();
+            setActiveNavigation(categoriesNavButton);
+        } catch (Exception exception) {
+            showScreenError("Не вдалося відкрити список категорій", exception);
+        }
+    }
+
+    private void editCategory(CategoryService.CategorySummary summary) {
+        CategoryDialog.Result result = CategoryDialog.edit(stage, data, categoryService, summary);
+        if (result.action() == CategoryDialog.Action.CANCEL) return;
+        try {
+            if (result.action() == CategoryDialog.Action.DELETE) {
+                if (!CategoryDialog.confirmDelete(stage, summary)) {
+                    showCategories();
+                    return;
+                }
+                categoryService.deleteCategory(data, summary.name(), storageService);
+            } else {
+                categoryService.renameCategory(data, summary.name(), result.name(), storageService);
+            }
+        } catch (IOException | RuntimeException exception) {
+            showError("Не вдалося зберегти зміни категорії", exception);
+        }
+        showCategories();
     }
 
     private void openProject(Project project) {
@@ -318,6 +360,7 @@ public class MainController {
     private void setActiveNavigation(Button activeButton) {
         homeNavButton.getStyleClass().remove("nav-button-active");
         employeesNavButton.getStyleClass().remove("nav-button-active");
+        if (categoriesNavButton != null) categoriesNavButton.getStyleClass().remove("nav-button-active");
         if (activeButton != null && !activeButton.getStyleClass().contains("nav-button-active")) {
             activeButton.getStyleClass().add("nav-button-active");
         }

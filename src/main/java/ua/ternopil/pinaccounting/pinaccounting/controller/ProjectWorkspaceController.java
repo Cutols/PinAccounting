@@ -60,6 +60,7 @@ import ua.ternopil.pinaccounting.pinaccounting.model.PayrollData;
 import ua.ternopil.pinaccounting.pinaccounting.model.Project;
 import ua.ternopil.pinaccounting.pinaccounting.model.WorkAssignment;
 import ua.ternopil.pinaccounting.pinaccounting.model.Worker;
+import ua.ternopil.pinaccounting.pinaccounting.service.CategoryService;
 import ua.ternopil.pinaccounting.pinaccounting.service.PayrollCalculatorService;
 import ua.ternopil.pinaccounting.pinaccounting.service.ProjectReportService;
 import ua.ternopil.pinaccounting.pinaccounting.ui.ZoomPane;
@@ -545,7 +546,14 @@ public class ProjectWorkspaceController {
                     "/ua/ternopil/pinaccounting/pinaccounting/add-operation-dialog.fxml"));
             Parent dialog = loader.load();
             AddOperationDialogController controller = loader.getController();
-            controller.configure(project.getCategories(), operationToEdit);
+            Set<String> availableCategories = new LinkedHashSet<>();
+            project.getCategories().stream().filter(Objects::nonNull)
+                    .filter(value -> !value.isBlank())
+                    .map(CategoryService::normalize).forEach(availableCategories::add);
+            project.getOperations().stream().filter(Objects::nonNull)
+                    .map(operation -> CategoryService.normalize(operation.getCategoryName()))
+                    .forEach(availableCategories::add);
+            controller.configure(new ArrayList<>(availableCategories), operationToEdit);
             ModalWindow.showAndWait(owner, dialog);
             if (controller.isDeleted() && operationToEdit != null) {
                 deleteOperation(operationToEdit);
@@ -956,8 +964,7 @@ public class ProjectWorkspaceController {
         Map<String, List<Operation>> grouped = new LinkedHashMap<>();
         for (Operation operation : project.getOperations()) {
             if (operation == null) continue;
-            String category = operation.getCategoryName() == null || operation.getCategoryName().isBlank()
-                    ? "Без категорії" : operation.getCategoryName().trim();
+            String category = CategoryService.normalize(operation.getCategoryName());
             grouped.computeIfAbsent(category, ignored -> new ArrayList<>()).add(operation);
         }
         return grouped;

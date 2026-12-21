@@ -101,8 +101,7 @@ public class ProjectReportService {
     private static Map<String, List<Operation>> groupOperations(Project project, List<Operation> operations) {
         Map<String, List<Operation>> grouped = new LinkedHashMap<>();
         for (Operation operation : operations) {
-            String category = operation.getCategoryName() == null || operation.getCategoryName().isBlank()
-                    ? "Без категорії" : operation.getCategoryName().trim();
+            String category = CategoryService.normalize(operation.getCategoryName());
             grouped.computeIfAbsent(category, ignored -> new ArrayList<>()).add(operation);
         }
 
